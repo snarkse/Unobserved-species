@@ -165,7 +165,7 @@ export function currentMonthNumber(date = new Date()) {
 let nextApiRequestAt = 0;
 async function apiGet(path, params = {}, signal) {
   const wait = Math.max(0, nextApiRequestAt - Date.now());
-  nextApiRequestAt = Math.max(Date.now(), nextApiRequestAt) + 650;
+  nextApiRequestAt = Math.max(Date.now(), nextApiRequestAt) + 1100;
   if (wait) await new Promise(r => setTimeout(r, wait));
   const url = new URL(`${API}/${path}`);
   for (const [k,v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
