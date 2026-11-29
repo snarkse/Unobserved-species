@@ -112,7 +112,7 @@ function updatePanel(){const show=currentView==='#list-view'&&activeTab==='unobs
 function snapZoom(v){v=Number(v);if(!Number.isFinite(v))return 100;return Math.min(300,Math.max(25,Math.round(v/25)*25))}
 function initDisplayControls(){
   const toggle=$('#theme-toggle'), zoomSel=$('#zoom-select');
-  const applyThemeLabel=()=>{const dark=document.documentElement.dataset.theme==='dark';if(toggle){toggle.textContent=dark?'Light mode':'Dark mode';toggle.setAttribute('aria-pressed',String(dark))}};
+  const applyThemeLabel=()=>{const dark=document.documentElement.dataset.theme==='dark';if(toggle){toggle.textContent=dark?'Light mode':'Dark mode';toggle.setAttribute('aria-pressed',String(dark))}const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',dark?'#0d1821':'#e9e1d2')};
   applyThemeLabel();
   toggle?.addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;try{localStorage.setItem('tcus-theme',next)}catch(e){}applyThemeLabel()});
   if(zoomSel){let saved=100;try{saved=snapZoom(localStorage.getItem('tcus-zoom')||100)}catch(e){}zoomSel.value=String(saved);document.body.style.zoom=String(saved/100);zoomSel.addEventListener('change',()=>{const v=snapZoom(zoomSel.value);zoomSel.value=String(v);document.body.style.zoom=String(v/100);try{localStorage.setItem('tcus-zoom',String(v))}catch(e){}})}
@@ -162,7 +162,7 @@ function renderSeason(){
 }
 async function loadWeather(){
   try{
-    const url = 'https://api.open-meteo.com/v1/forecast?latitude=44.9537&longitude=-93.09&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,wind_speed_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FChicago&forecast_days=1';
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=44.9537&longitude=-93.09&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,wind_speed_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FChicago&forecast_days=1';
     const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
     if (!res.ok) throw new Error('weather unavailable');
     const w = await res.json(), c = w.current, d = w.daily;
@@ -173,6 +173,8 @@ async function loadWeather(){
     $('#wx-precip').textContent = `Precipitation ${d.precipitation_probability_max?.[0] ?? 0}% chance`;
     $('#wx-wind').textContent = `Wind ${Math.round(c.wind_speed_10m)} mph now · ${Math.round(d.wind_speed_10m_max[0])} mph max`;
     $('#wx-sun').textContent = `Sunrise ${fmtTime(d.sunrise[0])} · Sunset ${fmtTime(d.sunset[0])}`;
+    const hoursEl = $('#wx-hours');
+    if (hoursEl) { const times = w.hourly?.time || [], temps = w.hourly?.temperature_2m || []; hoursEl.innerHTML = times.map((t, i) => ({ h: Number(t.slice(11, 13)), temp: temps[i] })).filter(x => x.temp != null && x.h % 4 === 0).map(x => `<span class="weather-hour">${x.h === 0 ? '12 AM' : x.h < 12 ? `${x.h} AM` : x.h === 12 ? '12 PM' : `${x.h - 12} PM`} · ${Math.round(x.temp)}°</span>`).join(''); }
   }catch{ const el = $('#wx-now'); if (el) el.textContent = 'Weather unavailable right now'; }
 }
 

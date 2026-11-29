@@ -6,7 +6,7 @@
   <title>Twin Cities Unobserved Species Search</title>
   <link rel="preconnect" href="https://api.inaturalist.org"><link rel="preconnect" href="https://static.inaturalist.org">
   <link rel="stylesheet" href="styles.css">
-  <script>try{var t=localStorage.getItem('tcus-theme')||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;}catch(e){}</script>
+  <script>try{var t=localStorage.getItem('tcus-theme')||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0d1821':'#e9e1d2');}catch(e){}</script>
 </head>
 <body>
   <div class="app-shell">
@@ -29,6 +29,7 @@
             <div class="weather-grid">
               <span id="wx-feels">Feels like -</span><span id="wx-hilo">High - · Low -</span><span id="wx-precip">Precipitation -</span><span id="wx-wind">Wind -</span><span id="wx-sun">Sunrise - · Sunset -</span>
             </div>
+            <div class="weather-hours" id="wx-hours"></div>
           </div>
         </aside>
       </div>
