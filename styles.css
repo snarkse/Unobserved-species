@@ -58,3 +58,63 @@ h2{font-size:30px}
 
 /* Season/weather panel shows only on the main (Unobserved) page */
 .hero-top.panel-hidden{grid-template-columns:minmax(0,1fr)}
+
+/* ===== Condensed header, display options, dark mode (2026-11-29) ===== */
+.hero{padding:22px 26px 16px}
+.hero-top{gap:22px}
+.pool-count{font-size:clamp(58px,7vw,84px);margin-top:6px}
+.hero-sub{font-size:16px;margin-top:4px}
+.context-chips{margin-top:14px;gap:6px}
+.context-chips span{font-size:11px;padding:6px 10px}
+.hero-actions{gap:7px;padding-top:8px}
+.hero-actions button,.header-pill{font-size:13px;padding:9px 14px}
+.sync-meta{margin-top:8px}
+.season-card{padding:10px 12px;gap:12px}
+.season-ring svg{width:76px;height:76px}
+.season-name{font-size:26px}
+.weather-card{padding:10px 12px}
+.weather-now{font-size:17px}
+.tabs{margin:16px 0 18px}
+.display-options{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:26px 0 6px;padding:12px 16px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.display-label{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.zoom-label{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#314b5d}
+.zoom-label select{height:36px;border:1px solid #d5dcda;border-radius:9px;background:#fff;color:var(--ink);padding:0 10px;font:600 13px 'DM Sans',sans-serif}
+html[data-theme="dark"]{color-scheme:dark}
+html[data-theme="dark"] body{background:#0d1821;color:#e8f0f4}
+html[data-theme="dark"] .hero{background:linear-gradient(125deg,#14324a 0%,#1b2a33 58%,#2e2413 100%);border-color:#2c4252}
+html[data-theme="dark"] .eyebrow{color:#9db2bf}
+html[data-theme="dark"] .pool-count{color:#cfe7f8}
+html[data-theme="dark"] .hero-sub{color:#c3d3dd}
+html[data-theme="dark"] .context-chips span{background:#1d303f;color:#c3d3dd;border-color:#33505f}
+html[data-theme="dark"] .header-pill{background:#1d303f;color:#dbe7ee;border-color:#33505f}
+html[data-theme="dark"] .sync-meta{color:#8fa5b3}
+html[data-theme="dark"] .season-card{background:rgba(16,30,40,.85);border-color:#2c4252}
+html[data-theme="dark"] .season-name{color:#cfe7f8}
+html[data-theme="dark"] .season-date{color:#a9bfcc}
+html[data-theme="dark"] .season-seg{background:rgba(16,30,40,.65);color:#c3d3dd}
+html[data-theme="dark"] .season-seg.current{color:#0d1821}
+html[data-theme="dark"] .weather-card{background:linear-gradient(135deg,#14324a,#10222f);border-color:#2c5878}
+html[data-theme="dark"] .weather-place{color:#8fc3e8}
+html[data-theme="dark"] .weather-now{color:#eaf4fb}
+html[data-theme="dark"] .weather-grid{color:#a9c6d8}
+html[data-theme="dark"] .tabs{background:#1d303f}
+html[data-theme="dark"] .tab{color:#a9bfcc}
+html[data-theme="dark"] .tab.active{background:#7cc3ea;color:#0d2233}
+html[data-theme="dark"] .card{background:#14232e;border-color:#2c4252}
+html[data-theme="dark"] .species-row{background:#14232e;border-color:#2c4252}
+html[data-theme="dark"] .species-name{color:#e8f0f4}
+html[data-theme="dark"] .species-scientific,html[data-theme="dark"] .muted{color:#93a9b8}
+html[data-theme="dark"] h2{color:#dbe9f2}
+html[data-theme="dark"] .filter-grid input,html[data-theme="dark"] .filter-grid select,html[data-theme="dark"] .filters input[type=search],html[data-theme="dark"] .zoom-label select{background:#0f1f2b;color:#e8f0f4;border-color:#33505f}
+html[data-theme="dark"] .filter-grid label,html[data-theme="dark"] .filters label{color:#93a9b8}
+html[data-theme="dark"] .check-filter{color:#c3d3dd!important}
+html[data-theme="dark"] .count-pill{background:#22384a;color:#c3d3dd}
+html[data-theme="dark"] .pagination button{background:#14232e;border-color:#33505f;color:#c3d3dd}
+html[data-theme="dark"] .pagination button.active{background:#7cc3ea;color:#0d2233;border-color:#7cc3ea}
+html[data-theme="dark"] .empty-state{background:#14232e;border-color:#33505f;color:#a9bfcc}
+html[data-theme="dark"] .display-options{background:#14232e;border-color:#2c4252}
+html[data-theme="dark"] .zoom-label{color:#c3d3dd}
+html[data-theme="dark"] .detail-dialog{background:#14232e;color:#e8f0f4}
+html[data-theme="dark"] .detail-section p{color:#c3d3dd}
+html[data-theme="dark"] .map-viewport{background:#1d303f}
+html[data-theme="dark"] footer{color:#7e96a6}
