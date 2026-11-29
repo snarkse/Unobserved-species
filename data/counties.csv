@@ -1,0 +1,36 @@
+county,state,region,inaturalist_place_id,ecosystem_tags
+Ramsey,MN,core metro,13467,BW;UR
+Hennepin,MN,core metro,13470,BW;PR;UR
+Dakota,MN,core metro,13394,BW;BL;UR
+Washington,MN,core metro,13521,BW;SC;UR
+Anoka,MN,core metro,13522,BW;NM;UR
+Scott,MN,core metro,13441,BW;PR;UR
+Carver,MN,core metro,13426,BW;PR;UR
+Wright,MN,inner ring,13497,BW;PR
+Sherburne,MN,inner ring,13475,PR;BW
+Isanti,MN,inner ring,13421,NM;BW
+Chisago,MN,inner ring,13449,NM;SC
+McLeod,MN,inner ring,13493,PR;BW
+Sibley,MN,inner ring,13397,PR
+Le Sueur,MN,inner ring,13436,BW;PR
+Rice,MN,inner ring,13496,BW;PR
+Benton,MN,inner ring,13447,PR;BW
+Steele,MN,inner ring,13511,PR;BW
+Nicollet,MN,inner ring,13494,BW;PR
+Dodge,MN,inner ring,13414,PR
+Stearns,MN,outer,13503,PR
+Mille Lacs,MN,outer,13472,NM
+Kanabec,MN,outer,13491,NM
+Pine,MN,outer,13396,NM;SC
+Meeker,MN,outer,13478,PR
+Goodhue,MN,outer,13464,BL;BW
+Wabasha,MN,outer,13416,BL
+Olmsted,MN,outer,13422,BL;PR
+Winona,MN,outer,13482,BL
+St. Croix,WI,wisconsin,1157,SC;BW
+Pierce,WI,wisconsin,2848,BL;SC
+Pepin,WI,wisconsin,2461,BL
+Dunn,WI,wisconsin,1502,BW
+Polk,WI,wisconsin,1154,SC;NM
+Burnett,WI,wisconsin,844,NM;SC
+Buffalo,WI,wisconsin,2457,BL

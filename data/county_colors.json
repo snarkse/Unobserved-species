@@ -1,0 +1,212 @@
+{
+ "Ramsey, MN": {
+  "color_name": "Capitol Canopy",
+  "hex": "#17573A",
+  "pill_text": "#FFFFFF",
+  "group": "BW Big Woods"
+ },
+ "Hennepin, MN": {
+  "color_name": "Chain of Lakes Green",
+  "hex": "#2F8F5B",
+  "pill_text": "#FFFFFF",
+  "group": "BW Big Woods"
+ },
+ "Dakota, MN": {
+  "color_name": "Lebanon Hills Green",
+  "hex": "#86A93C",
+  "pill_text": "#1C2420",
+  "group": "BW Big Woods"
+ },
+ "Washington, MN": {
+  "color_name": "Afton Teal",
+  "hex": "#177E70",
+  "pill_text": "#FFFFFF",
+  "group": "BW Big Woods"
+ },
+ "Anoka, MN": {
+  "color_name": "Sandplain Sage",
+  "hex": "#6E8B67",
+  "pill_text": "#1C2420",
+  "group": "BW Big Woods"
+ },
+ "Scott, MN": {
+  "color_name": "Minnesota River Olive",
+  "hex": "#7A8B2F",
+  "pill_text": "#1C2420",
+  "group": "BW Big Woods"
+ },
+ "Carver, MN": {
+  "color_name": "Carver Reserve Gold",
+  "hex": "#8C7A28",
+  "pill_text": "#FFFFFF",
+  "group": "BW Big Woods"
+ },
+ "Wright, MN": {
+  "color_name": "Wright Maple Green",
+  "hex": "#3D7A33",
+  "pill_text": "#FFFFFF",
+  "group": "BW Big Woods"
+ },
+ "Le Sueur, MN": {
+  "color_name": "Green Giant Green",
+  "hex": "#4E8C2E",
+  "pill_text": "#FFFFFF",
+  "group": "BW Big Woods"
+ },
+ "Rice, MN": {
+  "color_name": "Wild Rice Amber",
+  "hex": "#B4641F",
+  "pill_text": "#FFFFFF",
+  "group": "BW Big Woods"
+ },
+ "Nicollet, MN": {
+  "color_name": "Nicollet Maple",
+  "hex": "#A63A28",
+  "pill_text": "#FFFFFF",
+  "group": "BW Big Woods"
+ },
+ "Sherburne, MN": {
+  "color_name": "Sandhill Wheat",
+  "hex": "#E6CC7A",
+  "pill_text": "#1C2420",
+  "group": "PR Prairie"
+ },
+ "Stearns, MN": {
+  "color_name": "Pothole Gold",
+  "hex": "#D9A400",
+  "pill_text": "#1C2420",
+  "group": "PR Prairie"
+ },
+ "Meeker, MN": {
+  "color_name": "Meeker Harvest Orange",
+  "hex": "#CE6414",
+  "pill_text": "#1C2420",
+  "group": "PR Prairie"
+ },
+ "McLeod, MN": {
+  "color_name": "McLeod Amber",
+  "hex": "#B8860B",
+  "pill_text": "#1C2420",
+  "group": "PR Prairie"
+ },
+ "Sibley, MN": {
+  "color_name": "Sibley Maize",
+  "hex": "#C49A2A",
+  "pill_text": "#1C2420",
+  "group": "PR Prairie"
+ },
+ "Benton, MN": {
+  "color_name": "Benton Granite Khaki",
+  "hex": "#8A7A48",
+  "pill_text": "#FFFFFF",
+  "group": "PR Prairie"
+ },
+ "Steele, MN": {
+  "color_name": "Steele Prairie Rust",
+  "hex": "#96420F",
+  "pill_text": "#FFFFFF",
+  "group": "PR Prairie"
+ },
+ "Dodge, MN": {
+  "color_name": "Dodge Hayfield Umber",
+  "hex": "#6B3A10",
+  "pill_text": "#FFFFFF",
+  "group": "PR Prairie"
+ },
+ "Isanti, MN": {
+  "color_name": "Rum River Spruce",
+  "hex": "#2C5F7C",
+  "pill_text": "#FFFFFF",
+  "group": "NM Northern mixed"
+ },
+ "Chisago, MN": {
+  "color_name": "Chisago Lake Teal",
+  "hex": "#1C6E7E",
+  "pill_text": "#FFFFFF",
+  "group": "NM Northern mixed"
+ },
+ "Mille Lacs, MN": {
+  "color_name": "Mille Lacs Deep",
+  "hex": "#14486E",
+  "pill_text": "#FFFFFF",
+  "group": "NM Northern mixed"
+ },
+ "Kanabec, MN": {
+  "color_name": "Snake River Slate",
+  "hex": "#4A86A0",
+  "pill_text": "#FFFFFF",
+  "group": "NM Northern mixed"
+ },
+ "Pine, MN": {
+  "color_name": "Pine Northwoods",
+  "hex": "#103B47",
+  "pill_text": "#FFFFFF",
+  "group": "NM Northern mixed"
+ },
+ "Goodhue, MN": {
+  "color_name": "Barn Bluff Grey",
+  "hex": "#7E8A93",
+  "pill_text": "#1C2420",
+  "group": "BL Bluff"
+ },
+ "Wabasha, MN": {
+  "color_name": "Eagle Slate",
+  "hex": "#5D6B76",
+  "pill_text": "#FFFFFF",
+  "group": "BL Bluff"
+ },
+ "Olmsted, MN": {
+  "color_name": "Quarry Chalk",
+  "hex": "#A8B0B4",
+  "pill_text": "#1C2420",
+  "group": "BL Bluff"
+ },
+ "Winona, MN": {
+  "color_name": "Sugar Loaf Slate",
+  "hex": "#46525E",
+  "pill_text": "#FFFFFF",
+  "group": "BL Bluff"
+ },
+ "St. Croix, WI": {
+  "color_name": "St. Croix Violet",
+  "hex": "#5E4390",
+  "pill_text": "#FFFFFF",
+  "group": "WI Wisconsin purple"
+ },
+ "Pierce, WI": {
+  "color_name": "Pierce Slate Plum",
+  "hex": "#7A7398",
+  "pill_text": "#FFFFFF",
+  "group": "WI Wisconsin purple"
+ },
+ "Pepin, WI": {
+  "color_name": "Lake Pepin Slate Purple",
+  "hex": "#655E80",
+  "pill_text": "#FFFFFF",
+  "group": "WI Wisconsin purple"
+ },
+ "Dunn, WI": {
+  "color_name": "Dunn Lavender Slate",
+  "hex": "#7563A0",
+  "pill_text": "#FFFFFF",
+  "group": "WI Wisconsin purple"
+ },
+ "Polk, WI": {
+  "color_name": "Polk Heather",
+  "hex": "#71548C",
+  "pill_text": "#FFFFFF",
+  "group": "WI Wisconsin purple"
+ },
+ "Burnett, WI": {
+  "color_name": "Burnett Northwoods Plum",
+  "hex": "#3E2A52",
+  "pill_text": "#FFFFFF",
+  "group": "WI Wisconsin purple"
+ },
+ "Buffalo, WI": {
+  "color_name": "Buffalo Slate Purple",
+  "hex": "#4B445E",
+  "pill_text": "#FFFFFF",
+  "group": "WI Wisconsin purple"
+ }
+}

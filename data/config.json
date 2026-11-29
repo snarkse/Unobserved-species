@@ -1,0 +1,481 @@
+{
+ "project": "Twin Cities Unobserved Species Search",
+ "data_subject": {
+  "inaturalist_login": "ahoppe2025",
+  "inaturalist_user_id": 9701310,
+  "note": "The observed/unobserved pool is computed from THIS user's observations. Do not substitute any other user."
+ },
+ "centre": {
+  "city": "St. Paul",
+  "county": "Ramsey",
+  "state": "MN"
+ },
+ "area": {
+  "county_count": 35,
+  "counties": [
+   {
+    "county": "Ramsey",
+    "state": "MN",
+    "region": "core metro",
+    "place_id": 13467,
+    "display_name": "Ramsey County, US, MN",
+    "ecosystem_tags": [
+     "BW",
+     "UR"
+    ]
+   },
+   {
+    "county": "Hennepin",
+    "state": "MN",
+    "region": "core metro",
+    "place_id": 13470,
+    "display_name": "Hennepin County, MN, US",
+    "ecosystem_tags": [
+     "BW",
+     "PR",
+     "UR"
+    ]
+   },
+   {
+    "county": "Dakota",
+    "state": "MN",
+    "region": "core metro",
+    "place_id": 13394,
+    "display_name": "Dakota County, US, MN",
+    "ecosystem_tags": [
+     "BW",
+     "BL",
+     "UR"
+    ]
+   },
+   {
+    "county": "Washington",
+    "state": "MN",
+    "region": "core metro",
+    "place_id": 13521,
+    "display_name": "Washington County, US, MN",
+    "ecosystem_tags": [
+     "BW",
+     "SC",
+     "UR"
+    ]
+   },
+   {
+    "county": "Anoka",
+    "state": "MN",
+    "region": "core metro",
+    "place_id": 13522,
+    "display_name": "Anoka County, US, MN",
+    "ecosystem_tags": [
+     "BW",
+     "NM",
+     "UR"
+    ]
+   },
+   {
+    "county": "Scott",
+    "state": "MN",
+    "region": "core metro",
+    "place_id": 13441,
+    "display_name": "Scott County, US, MN",
+    "ecosystem_tags": [
+     "BW",
+     "PR",
+     "UR"
+    ]
+   },
+   {
+    "county": "Carver",
+    "state": "MN",
+    "region": "core metro",
+    "place_id": 13426,
+    "display_name": "Carver County, US, MN",
+    "ecosystem_tags": [
+     "BW",
+     "PR",
+     "UR"
+    ]
+   },
+   {
+    "county": "Wright",
+    "state": "MN",
+    "region": "inner ring",
+    "place_id": 13497,
+    "display_name": "Wright County, US, MN",
+    "ecosystem_tags": [
+     "BW",
+     "PR"
+    ]
+   },
+   {
+    "county": "Sherburne",
+    "state": "MN",
+    "region": "inner ring",
+    "place_id": 13475,
+    "display_name": "Sherburne County, MN, US",
+    "ecosystem_tags": [
+     "PR",
+     "BW"
+    ]
+   },
+   {
+    "county": "Isanti",
+    "state": "MN",
+    "region": "inner ring",
+    "place_id": 13421,
+    "display_name": "Isanti County, US, MN",
+    "ecosystem_tags": [
+     "NM",
+     "BW"
+    ]
+   },
+   {
+    "county": "Chisago",
+    "state": "MN",
+    "region": "inner ring",
+    "place_id": 13449,
+    "display_name": "Chisago County, US, MN",
+    "ecosystem_tags": [
+     "NM",
+     "SC"
+    ]
+   },
+   {
+    "county": "McLeod",
+    "state": "MN",
+    "region": "inner ring",
+    "place_id": 13493,
+    "display_name": "McLeod County, US, MN",
+    "ecosystem_tags": [
+     "PR",
+     "BW"
+    ]
+   },
+   {
+    "county": "Sibley",
+    "state": "MN",
+    "region": "inner ring",
+    "place_id": 13397,
+    "display_name": "Sibley County, US, MN",
+    "ecosystem_tags": [
+     "PR"
+    ]
+   },
+   {
+    "county": "Le Sueur",
+    "state": "MN",
+    "region": "inner ring",
+    "place_id": 13436,
+    "display_name": "Le Sueur County, US, MN",
+    "ecosystem_tags": [
+     "BW",
+     "PR"
+    ]
+   },
+   {
+    "county": "Rice",
+    "state": "MN",
+    "region": "inner ring",
+    "place_id": 13496,
+    "display_name": "Rice County, US, MN",
+    "ecosystem_tags": [
+     "BW",
+     "PR"
+    ]
+   },
+   {
+    "county": "Benton",
+    "state": "MN",
+    "region": "inner ring",
+    "place_id": 13447,
+    "display_name": "Benton County, US, MN",
+    "ecosystem_tags": [
+     "PR",
+     "BW"
+    ]
+   },
+   {
+    "county": "Steele",
+    "state": "MN",
+    "region": "inner ring",
+    "place_id": 13511,
+    "display_name": "Steele County, US, MN",
+    "ecosystem_tags": [
+     "PR",
+     "BW"
+    ]
+   },
+   {
+    "county": "Nicollet",
+    "state": "MN",
+    "region": "inner ring",
+    "place_id": 13494,
+    "display_name": "Nicollet County, US, MN",
+    "ecosystem_tags": [
+     "BW",
+     "PR"
+    ]
+   },
+   {
+    "county": "Dodge",
+    "state": "MN",
+    "region": "inner ring",
+    "place_id": 13414,
+    "display_name": "Dodge County, US, MN",
+    "ecosystem_tags": [
+     "PR"
+    ]
+   },
+   {
+    "county": "Stearns",
+    "state": "MN",
+    "region": "outer",
+    "place_id": 13503,
+    "display_name": "Stearns County, US, MN",
+    "ecosystem_tags": [
+     "PR"
+    ]
+   },
+   {
+    "county": "Mille Lacs",
+    "state": "MN",
+    "region": "outer",
+    "place_id": 13472,
+    "display_name": "Mille Lacs County, MN, US",
+    "ecosystem_tags": [
+     "NM"
+    ]
+   },
+   {
+    "county": "Kanabec",
+    "state": "MN",
+    "region": "outer",
+    "place_id": 13491,
+    "display_name": "Kanabec County, US, MN",
+    "ecosystem_tags": [
+     "NM"
+    ]
+   },
+   {
+    "county": "Pine",
+    "state": "MN",
+    "region": "outer",
+    "place_id": 13396,
+    "display_name": "Pine County, US, MN",
+    "ecosystem_tags": [
+     "NM",
+     "SC"
+    ]
+   },
+   {
+    "county": "Meeker",
+    "state": "MN",
+    "region": "outer",
+    "place_id": 13478,
+    "display_name": "Meeker County, US, MN",
+    "ecosystem_tags": [
+     "PR"
+    ]
+   },
+   {
+    "county": "Goodhue",
+    "state": "MN",
+    "region": "outer",
+    "place_id": 13464,
+    "display_name": "Goodhue County, US, MN",
+    "ecosystem_tags": [
+     "BL",
+     "BW"
+    ]
+   },
+   {
+    "county": "Wabasha",
+    "state": "MN",
+    "region": "outer",
+    "place_id": 13416,
+    "display_name": "Wabasha County, US, MN",
+    "ecosystem_tags": [
+     "BL"
+    ]
+   },
+   {
+    "county": "Olmsted",
+    "state": "MN",
+    "region": "outer",
+    "place_id": 13422,
+    "display_name": "Olmsted County, US, MN",
+    "ecosystem_tags": [
+     "BL",
+     "PR"
+    ]
+   },
+   {
+    "county": "Winona",
+    "state": "MN",
+    "region": "outer",
+    "place_id": 13482,
+    "display_name": "Winona County, US, MN",
+    "ecosystem_tags": [
+     "BL"
+    ]
+   },
+   {
+    "county": "St. Croix",
+    "state": "WI",
+    "region": "wisconsin",
+    "place_id": 1157,
+    "display_name": "St. Croix County, US, WI",
+    "ecosystem_tags": [
+     "SC",
+     "BW"
+    ]
+   },
+   {
+    "county": "Pierce",
+    "state": "WI",
+    "region": "wisconsin",
+    "place_id": 2848,
+    "display_name": "Pierce County, US, WI",
+    "ecosystem_tags": [
+     "BL",
+     "SC"
+    ]
+   },
+   {
+    "county": "Pepin",
+    "state": "WI",
+    "region": "wisconsin",
+    "place_id": 2461,
+    "display_name": "Pepin County, US, WI",
+    "ecosystem_tags": [
+     "BL"
+    ]
+   },
+   {
+    "county": "Dunn",
+    "state": "WI",
+    "region": "wisconsin",
+    "place_id": 1502,
+    "display_name": "Dunn County, US, WI",
+    "ecosystem_tags": [
+     "BW"
+    ]
+   },
+   {
+    "county": "Polk",
+    "state": "WI",
+    "region": "wisconsin",
+    "place_id": 1154,
+    "display_name": "Polk County, US, WI",
+    "ecosystem_tags": [
+     "SC",
+     "NM"
+    ]
+   },
+   {
+    "county": "Burnett",
+    "state": "WI",
+    "region": "wisconsin",
+    "place_id": 844,
+    "display_name": "Burnett County, US, WI",
+    "ecosystem_tags": [
+     "NM",
+     "SC"
+    ]
+   },
+   {
+    "county": "Buffalo",
+    "state": "WI",
+    "region": "wisconsin",
+    "place_id": 2457,
+    "display_name": "Buffalo County, US, WI",
+    "ecosystem_tags": [
+     "BL"
+    ]
+   }
+  ]
+ },
+ "ecosystem_tags": {
+  "BW": "Big Woods deciduous forest",
+  "PR": "Prairie and prairie pothole",
+  "NM": "Northern mixed conifer-hardwood",
+  "SC": "St. Croix valley",
+  "BL": "Bluff country / Driftless edge",
+  "UR": "Urban - dense metro core"
+ },
+ "pool_test_2026-11-28": {
+  "user_id": 9701310,
+  "places": [
+   13467,
+   13470,
+   13394,
+   13521,
+   13522,
+   13441,
+   13426,
+   13497,
+   13475,
+   13421,
+   13449,
+   13493,
+   13397,
+   13436,
+   13496,
+   13447,
+   13511,
+   13494,
+   13414,
+   13503,
+   13472,
+   13491,
+   13396,
+   13478,
+   13464,
+   13416,
+   13422,
+   13482,
+   1157,
+   2848,
+   2461,
+   1502,
+   1154,
+   844,
+   2457
+  ],
+  "area_rg_species": 9471,
+  "user_area_species": 1987,
+  "user_global_species": 2970,
+  "summary_by_threshold": {
+   "1": {
+    "pool": 7839,
+    "new_everywhere": 7213,
+    "seen_elsewhere": 626
+   },
+   "2": {
+    "pool": 5707,
+    "new_everywhere": 5150,
+    "seen_elsewhere": 557
+   },
+   "3": {
+    "pool": 4794,
+    "new_everywhere": 4277,
+    "seen_elsewhere": 517
+   }
+  },
+  "pool_ge3_count": 4794
+ },
+ "pool_rule": {
+  "definition": "A species is in the pool if and only if (1) it has been observed in the 35-county area by OTHER iNaturalist users - Research Grade observations only, at least 3 across the area - and (2) ahoppe2025 has never observed it anywhere (their GLOBAL observed set is excluded in full).",
+  "decided": "2026-11-28 by Elijah: 'Exclude all species ahoppe has previously observed, seeking only new species that have been previously observed in the county area - previously observed by other users, that is.'",
+  "consequence": "Species ahoppe2025 has seen elsewhere but not in this area are EXCLUDED. The NC tool's two-way status split (new everywhere vs seen elsewhere, new here) does NOT apply to this tool. This exclusion applies in per-county mode as well.",
+  "headline_numbers_2026-11-28": {
+   "threshold_rg_in_area": 3,
+   "pool_species": 4277,
+   "also_computed": {
+    "ge1": 7213,
+    "ge2": 5150
+   },
+   "superseded_in_area_only_pool": 4794
+  }
+ }
+}
