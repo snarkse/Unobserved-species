@@ -1,0 +1,191 @@
+[
+  {
+    "scenario": "autumnal-day-desktop-light",
+    "file": "90-masthead-fix-autumnal-day-desktop-light.png",
+    "season": "autumnal",
+    "period": "day",
+    "theme": "light",
+    "src": "backgrounds/twin-cities/autumnal/day.webp",
+    "objectPosition": "50% 96%",
+    "masthead": {
+      "x": 72,
+      "y": 38,
+      "width": 1136,
+      "height": 150
+    },
+    "textBubble": {
+      "x": 21,
+      "y": 58.15625,
+      "width": 388.484375,
+      "height": 76.84375
+    }
+  },
+  {
+    "scenario": "autumnal-night-desktop-light",
+    "file": "91-masthead-fix-autumnal-night-desktop-light.png",
+    "season": "autumnal",
+    "period": "night",
+    "theme": "light",
+    "src": "backgrounds/twin-cities/autumnal/night.webp",
+    "objectPosition": "50% 100%",
+    "masthead": {
+      "x": 72,
+      "y": 38,
+      "width": 1136,
+      "height": 150
+    },
+    "textBubble": {
+      "x": 21,
+      "y": 58.15625,
+      "width": 388.484375,
+      "height": 76.84375
+    }
+  },
+  {
+    "scenario": "hibernal-day-desktop-light",
+    "file": "92-masthead-fix-hibernal-day-desktop-light.png",
+    "season": "hibernal",
+    "period": "day",
+    "theme": "light",
+    "src": "backgrounds/twin-cities/hibernal/day.webp",
+    "objectPosition": "50% 96%",
+    "masthead": {
+      "x": 72,
+      "y": 38,
+      "width": 1136,
+      "height": 150
+    },
+    "textBubble": {
+      "x": 21,
+      "y": 58.15625,
+      "width": 388.484375,
+      "height": 76.84375
+    }
+  },
+  {
+    "scenario": "hibernal-night-desktop-light",
+    "file": "93-masthead-fix-hibernal-night-desktop-light.png",
+    "season": "hibernal",
+    "period": "night",
+    "theme": "light",
+    "src": "backgrounds/twin-cities/hibernal/night.webp",
+    "objectPosition": "50% 50%",
+    "masthead": {
+      "x": 72,
+      "y": 38,
+      "width": 1136,
+      "height": 150
+    },
+    "textBubble": {
+      "x": 21,
+      "y": 58.15625,
+      "width": 388.484375,
+      "height": 76.84375
+    }
+  },
+  {
+    "scenario": "prevernal-day-desktop-light",
+    "file": "94-masthead-fix-prevernal-day-desktop-light.png",
+    "season": "prevernal",
+    "period": "day",
+    "theme": "light",
+    "src": "backgrounds/twin-cities/prevernal/day.webp",
+    "objectPosition": "50% 37%",
+    "masthead": {
+      "x": 72,
+      "y": 38,
+      "width": 1136,
+      "height": 150
+    },
+    "textBubble": {
+      "x": 21,
+      "y": 58.15625,
+      "width": 388.484375,
+      "height": 76.84375
+    }
+  },
+  {
+    "scenario": "prevernal-night-desktop-light",
+    "file": "95-masthead-fix-prevernal-night-desktop-light.png",
+    "season": "prevernal",
+    "period": "night",
+    "theme": "light",
+    "src": "backgrounds/twin-cities/prevernal/night.webp",
+    "objectPosition": "50% 100%",
+    "masthead": {
+      "x": 72,
+      "y": 38,
+      "width": 1136,
+      "height": 150
+    },
+    "textBubble": {
+      "x": 21,
+      "y": 58.15625,
+      "width": 388.484375,
+      "height": 76.84375
+    }
+  },
+  {
+    "scenario": "autumnal-day-mobile-light",
+    "file": "96-masthead-fix-autumnal-day-mobile-light.png",
+    "season": "autumnal",
+    "period": "day",
+    "theme": "light",
+    "src": "backgrounds/twin-cities/autumnal/day.webp",
+    "objectPosition": "50% 96%",
+    "masthead": {
+      "x": 12,
+      "y": 14,
+      "width": 366,
+      "height": 104
+    },
+    "textBubble": {
+      "x": 13,
+      "y": 35.859375,
+      "width": 316.59375,
+      "height": 57.140625
+    }
+  },
+  {
+    "scenario": "autumnal-night-mobile-light",
+    "file": "97-masthead-fix-autumnal-night-mobile-light.png",
+    "season": "autumnal",
+    "period": "night",
+    "theme": "light",
+    "src": "backgrounds/twin-cities/autumnal/night.webp",
+    "objectPosition": "50% 100%",
+    "masthead": {
+      "x": 12,
+      "y": 14,
+      "width": 366,
+      "height": 104
+    },
+    "textBubble": {
+      "x": 13,
+      "y": 35.859375,
+      "width": 316.59375,
+      "height": 57.140625
+    }
+  },
+  {
+    "scenario": "prevernal-night-desktop-dark",
+    "file": "98-masthead-fix-prevernal-night-desktop-dark.png",
+    "season": "prevernal",
+    "period": "night",
+    "theme": "dark",
+    "src": "backgrounds/twin-cities/prevernal/night.webp",
+    "objectPosition": "50% 100%",
+    "masthead": {
+      "x": 72,
+      "y": 38,
+      "width": 1136,
+      "height": 150
+    },
+    "textBubble": {
+      "x": 21,
+      "y": 58.15625,
+      "width": 388.484375,
+      "height": 76.84375
+    }
+  }
+]
