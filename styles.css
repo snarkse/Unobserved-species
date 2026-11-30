@@ -1,13 +1,13 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap');
 :root{--bg:#f7f5ef;--text:#172b3a;--border:#d9dedc;--heading:#1c3447;--name:#203b4d;--text-2:#405461;--muted:#5f6f7a;--faint:#5f6f7a;--surface:#fffefa;--surface-2:#edf0ed;--chip-bg:#f7f4ed;--chip-border:#d5d0c5;--border-soft:#d2d9d6;--border-strong:#c9cfc9;--border-dash:#cbd5d3;--field-bg:#fff;--field-border:#d5dcda;--btn-bg:#fffefa;--btn-text:#40596a;--btn-border:#d6ddda;--btn-active-bg:#16324f;--btn-active-text:#fff;--tab-bg:#e7e9e6;--tab-text:#566571;--tab-active-bg:#16324f;--tab-active-text:#fff;--link:#28668a;--hover-bg:#f4f7f5;--hover-border:#b7c7cc;--focus-border:#4e819e;--focus-ring:rgba(124,195,234,.2);--highlight-bg:#f6fbfd;--highlight-border:#80b8d2;--pill-neutral-bg:#e9eef0;--pill-neutral-text:#344c5a;--recent-bg:#dceefa;--recent-text:#14517b;--rarity-bg:#efe7d8;--rarity-text:#76531e;--photo-bg:#e6e8e2;--viewport-bg:#e9ece9;--icon-bg:#e7f1f4;--pool:#16324f;--hero-sub:#304655;--season-next:#8a5a12;--weather-place:#33617e;--card-translucent:rgba(255,254,250,.85);--seg-bg:rgba(255,255,255,.65);--ink:#172b3a;--navy:#16324f;--lake:#7cc3ea;--tan:#e9dfcd;--paper:#f7f5ef;--card:#fffefa;--muted:var(--muted);--line:#d9dedc;--accent:#b45309;--green:#2f6048;--shadow:0 8px 28px rgba(24,48,63,.07)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;font-size:14px}.app-shell{max-width:1180px;margin:0 auto;padding:34px 28px 20px}.hero{background:#e9e1d2;border:1px solid #d9cfbd;border-radius:24px;padding:30px 34px 20px;box-shadow:var(--shadow)}.hero-top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}.eyebrow{font-size:11px;font-weight:700;letter-spacing:.16em;color:var(--muted)}.pool-count{font-family:'DM Serif Display',Georgia,serif;font-size:clamp(64px,10vw,104px);line-height:.98;letter-spacing:-.04em;color:var(--pool);margin-top:10px}.hero-sub{font-size:17px;margin:8px 0 0;color:var(--hero-sub)}.hero-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;padding-top:12px}.hero-actions button,.header-pill{border-radius:999px;padding:11px 17px;font:600 13px 'DM Sans',sans-serif;cursor:pointer}.header-pill{background:var(--chip-bg);color:var(--text-2);border:1px solid var(--border-strong)}.sync-button{border:2px solid #451a03;background:#b45309;color:#fff;font-weight:700}.sync-button.up-to-date{background:#16324f;border-color:#7cc3ea}.sync-button:disabled{opacity:.75;cursor:wait}.context-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.context-chips span{font-size:11px;font-weight:600;color:var(--text-2);background:var(--chip-bg);border:1px solid var(--chip-border);border-radius:999px;padding:7px 11px}.sync-meta{font-size:11px;color:var(--faint);margin-top:12px}.tabs{display:flex;background:var(--tab-bg);padding:5px;border-radius:999px;margin:22px 0 24px;gap:4px}.tab{border:0;background:transparent;color:var(--tab-text);border-radius:999px;padding:11px 20px;font:600 13px 'DM Sans',sans-serif;cursor:pointer}.tab.active{background:var(--tab-active-bg);color:var(--tab-active-text);box-shadow:0 2px 6px #1830442a}.tiny-count{display:inline-flex;background:#ffffff30;border-radius:99px;padding:1px 6px;margin-left:3px}.card{background:var(--surface);border:1px solid var(--line);border-radius:17px;box-shadow:0 4px 16px rgba(25,44,56,.035)}.filters{padding:18px 20px;margin-bottom:22px}.filter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.filter-grid label,.filters label{display:flex;flex-direction:column;gap:6px;font-size:11px;color:var(--muted);font-weight:700}.filter-grid .wide{grid-column:span 3}.filter-grid input,.filter-grid select,.filters input[type=search]{width:100%;height:40px;border:1px solid var(--field-border);border-radius:10px;background:var(--field-bg);color:var(--ink);padding:0 12px;font:500 13px 'DM Sans',sans-serif;outline:none}.filter-grid input:focus,.filter-grid select:focus,.filters input:focus{border-color:var(--focus-border);box-shadow:0 0 0 3px var(--focus-ring)}.filter-bottom{display:flex;justify-content:space-between;align-items:center;margin-top:15px}.check-filter{display:flex!important;flex-direction:row!important;align-items:center;gap:9px!important;font-size:12px!important;color:var(--text-2)!important}.check-filter input{accent-color:var(--pool);width:16px;height:16px}.text-button{border:0;background:none;color:var(--link);font:600 12px 'DM Sans',sans-serif;cursor:pointer}.list-heading{display:flex;justify-content:space-between;align-items:end;margin:5px 2px 13px}h2{font:400 27px 'DM Serif Display',Georgia,serif;margin:0;color:var(--heading)}.muted{color:var(--muted);font-size:12px;margin:5px 0 0}.page-size{font-size:11px;color:var(--faint)}.species-list{display:grid;gap:10px}.species-row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 15px;background:var(--surface);border:1px solid var(--border);border-radius:15px;transition:box-shadow .15s,border-color .15s}.species-row:hover{border-color:var(--hover-border);box-shadow:0 5px 18px #1a39420d}.species-photo{width:64px;height:64px;object-fit:cover;border-radius:10px;background:var(--photo-bg)}.species-name{font-size:15px;font-weight:700;color:var(--name);cursor:pointer}.species-scientific{font:italic 12px Georgia,serif;color:var(--muted);margin-top:3px}.species-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.pill{display:inline-flex;align-items:center;border-radius:999px;padding:4px 8px;font-size:10px;font-weight:700;line-height:1.1}.count-pill{background:var(--pill-neutral-bg);color:var(--pill-neutral-text)}.recent-pill{background:var(--recent-bg);color:var(--recent-text)}.rarity-pill{background:var(--rarity-bg);color:var(--rarity-text)}.introduced-pill{background:#ff00ff;color:#160016;padding:4px 8px;font-size:12px}.county-segments{display:inline-flex;overflow:hidden;border-radius:999px;min-height:22px}.county-segments span{padding:5px 8px;font-size:10px;font-weight:700;white-space:nowrap}.star-button{border:0;background:transparent;color:var(--faint);font-size:23px;cursor:pointer;padding:7px}.star-button.starred{color:#c28a24}.row-main{min-width:0}.row-main .species-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row-right{display:flex;align-items:center;gap:8px}.empty-state{text-align:center;padding:55px 20px;background:var(--surface);border:1px dashed var(--border-dash);border-radius:16px;color:var(--text-2)}.empty-state h3{font:400 22px 'DM Serif Display',serif;margin:12px 0 4px;color:var(--heading)}.empty-state p{font-size:12px;margin:0}.loader{width:27px;height:27px;border:3px solid var(--border);border-top-color:var(--link);border-radius:50%;animation:spin .8s linear infinite;margin:auto}@keyframes spin{to{transform:rotate(360deg)}}.pagination{display:flex;justify-content:center;gap:6px;margin:20px 0 34px}.pagination button{min-width:34px;height:34px;border:1px solid var(--btn-border);background:var(--surface);border-radius:9px;color:var(--btn-text);font-weight:600;cursor:pointer}.pagination button.active{background:var(--btn-active-bg);color:var(--btn-active-text);border-color:var(--btn-active-bg)}.hidden{display:none!important}.page-heading{display:flex;align-items:center;gap:16px;margin:4px 0 18px}.back-button{border:1px solid var(--border-soft);background:var(--surface);color:var(--btn-text);border-radius:999px;padding:8px 13px;cursor:pointer}.info-card{padding:24px 28px}.info-card h3{font-size:15px;margin:20px 0 7px;color:var(--heading)}.info-card h3:first-child{margin-top:0}.info-card p{line-height:1.65;color:var(--text-2);margin:0 0 12px}.source-link a{color:var(--link);font-weight:600}.county-key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:15px}.key-group h4{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:0 0 9px}.key-items{display:grid;gap:7px}.key-item{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:9px;align-items:center;font-size:12px}.key-swatch{width:16px;height:16px;border-radius:5px}.key-name{font-weight:600}.key-colour{color:var(--faint);font-size:10px}.fineprint{font-size:11px!important;color:var(--faint)!important;margin-top:20px!important}.map-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.map-card{margin:0;padding:12px;min-width:0}.map-card figcaption{font-size:12px;font-weight:700;color:var(--text-2);padding:5px 5px 11px}.map-viewport{height:400px;background:var(--viewport-bg);border-radius:10px;overflow:hidden;position:relative;touch-action:none;cursor:grab}.map-viewport:active{cursor:grabbing}.map-viewport img{width:100%;height:100%;object-fit:contain;transform-origin:0 0;user-select:none;pointer-events:none}.map-controls{display:flex;justify-content:flex-end;gap:6px;margin-top:9px}.map-controls button{border:1px solid var(--field-border);background:var(--field-bg);border-radius:8px;padding:7px 12px;color:var(--btn-text);cursor:pointer}.detail-dialog{background:var(--surface);color:var(--text);border:0;border-radius:20px;padding:25px;max-width:620px;width:calc(100% - 30px);max-height:88vh;overflow:auto;box-shadow:0 20px 70px #132d3b55}.detail-dialog::backdrop{background:#102b3c88;backdrop-filter:blur(3px)}.dialog-close{position:sticky;float:right;top:0;border:0;background:var(--surface-2);border-radius:50%;width:32px;height:32px;font-size:22px;cursor:pointer}.detail-hero{display:flex;gap:18px;padding-right:35px}.detail-photo{width:140px;height:140px;object-fit:cover;border-radius:13px;background:var(--photo-bg)}.detail-title{font:400 27px 'DM Serif Display',serif;margin:6px 0 4px}.detail-scientific{font:italic 14px Georgia,serif;color:var(--muted)}.detail-section{border-top:1px solid var(--border);margin-top:18px;padding-top:14px}.detail-section h4{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 9px}.detail-section p{font-size:13px;line-height:1.6;color:var(--text-2);margin:5px 0}.detail-link{color:var(--link);font-weight:700;text-decoration:none}.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);background:#16324f;color:#fff;padding:10px 16px;border-radius:999px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:20}.toast.show{opacity:1;transform:translate(-50%,0)}footer{display:flex;justify-content:space-between;color:var(--faint);font-size:10px;padding:8px 2px 0}.compact{margin-bottom:15px}.recent-date{font-size:11px;color:var(--faint)}.recent-highlight{border-color:var(--highlight-border);background:var(--highlight-bg)}.egg-sentinel{height:1px}.map-runway{height:55vh}.egg-card{max-width:520px;margin:0 auto;padding:12px}.egg-card img{width:100%;display:block;border-radius:10px}.egg-card figcaption{font-size:12px;font-weight:700;color:var(--text-2);text-align:center;padding:9px 5px 3px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;font-size:14px}.app-shell{max-width:1180px;margin:0 auto;padding:34px 28px 20px}.hero{background:#e9e1d2;border:1px solid #d9cfbd;border-radius:24px;padding:30px 34px 20px;box-shadow:var(--shadow)}.hero-top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}.eyebrow{font-size:11px;font-weight:700;letter-spacing:.16em;color:var(--muted)}.pool-count{font-family:'DM Serif Display',Georgia,serif;font-size:clamp(64px,10vw,104px);line-height:.98;letter-spacing:-.04em;color:var(--pool);margin-top:10px}.hero-sub{font-size:17px;margin:8px 0 0;color:var(--hero-sub)}.hero-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;padding-top:12px}.hero-actions button,.header-pill{border-radius:999px;padding:11px 17px;font:600 13px 'DM Sans',sans-serif;cursor:pointer}.header-pill{background:var(--chip-bg);color:var(--text-2);border:1px solid var(--border-strong)}.sync-button{border:2px solid #451a03;background:#b45309;color:#fff;font-weight:700}.sync-button.up-to-date{background:#16324f;border-color:#7cc3ea}.sync-button:disabled{opacity:.75;cursor:wait}.context-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.context-chips span{font-size:11px;font-weight:600;color:var(--text-2);background:var(--chip-bg);border:1px solid var(--chip-border);border-radius:999px;padding:7px 11px}.sync-meta{font-size:11px;color:var(--faint);margin-top:12px}.tabs{display:flex;background:var(--tab-bg);padding:5px;border-radius:999px;margin:22px 0 24px;gap:4px}.tab{border:0;background:transparent;color:var(--tab-text);border-radius:999px;padding:11px 20px;font:600 13px 'DM Sans',sans-serif;cursor:pointer}.tab.active{background:var(--tab-active-bg);color:var(--tab-active-text);box-shadow:0 2px 6px #1830442a}.tiny-count{display:inline-flex;background:#ffffff30;border-radius:99px;padding:1px 6px;margin-left:3px}.card{background:var(--surface);border:1px solid var(--line);border-radius:17px;box-shadow:0 4px 16px rgba(25,44,56,.035)}.filters{padding:18px 20px;margin-bottom:22px}.filter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.filter-grid label,.filters label{display:flex;flex-direction:column;gap:6px;font-size:11px;color:var(--muted);font-weight:700}.filter-grid .wide{grid-column:span 3}.filter-grid input,.filter-grid select,.filters input[type=search]{width:100%;height:40px;border:1px solid var(--field-border);border-radius:10px;background:var(--field-bg);color:var(--ink);padding:0 12px;font:500 13px 'DM Sans',sans-serif;outline:none}.filter-grid input:focus,.filter-grid select:focus,.filters input:focus{border-color:var(--focus-border);box-shadow:0 0 0 3px var(--focus-ring)}.filter-bottom{display:flex;justify-content:space-between;align-items:center;margin-top:15px}.check-filter{display:flex!important;flex-direction:row!important;align-items:center;gap:9px!important;font-size:12px!important;color:var(--text-2)!important}.check-filter input{accent-color:var(--pool);width:16px;height:16px}.text-button{border:0;background:none;color:var(--link);font:600 12px 'DM Sans',sans-serif;cursor:pointer}.list-heading{display:flex;justify-content:space-between;align-items:end;margin:5px 2px 13px}h2{font:400 27px 'DM Serif Display',Georgia,serif;margin:0;color:var(--heading)}.muted{color:var(--muted);font-size:12px;margin:5px 0 0}.page-size{font-size:11px;color:var(--faint)}.species-list{display:grid;gap:10px}.species-row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 15px;background:var(--surface);border:1px solid var(--border);border-radius:15px;transition:box-shadow .15s,border-color .15s}.species-row:hover{border-color:var(--hover-border);box-shadow:0 5px 18px #1a39420d}.species-photo{width:64px;height:64px;object-fit:cover;border-radius:10px;background:var(--photo-bg)}.species-name{font-size:15px;font-weight:700;color:var(--name);cursor:pointer}.species-scientific{font:italic 12px Georgia,serif;color:var(--muted);margin-top:3px}.species-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.pill{display:inline-flex;align-items:center;border-radius:999px;padding:4px 8px;font-size:10px;font-weight:700;line-height:1.1}.count-pill{background:var(--pill-neutral-bg);color:var(--pill-neutral-text)}.recent-pill{background:var(--recent-bg);color:var(--recent-text)}.rarity-pill{background:var(--rarity-bg);color:var(--rarity-text)}.introduced-pill{background:#ff00ff;color:#160016;padding:4px 8px;font-size:12px}.county-segments{display:inline-flex;overflow:hidden;border-radius:999px;min-height:22px}.county-segments span{padding:5px 8px;font-size:10px;font-weight:700;white-space:nowrap}.star-button{border:0;background:transparent;color:var(--faint);font-size:23px;cursor:pointer;padding:7px}.star-button.starred{color:#c28a24}.row-main{min-width:0}.row-main .species-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row-right{display:flex;align-items:center;gap:8px}.empty-state{text-align:center;padding:55px 20px;background:var(--surface);border:1px dashed var(--border-dash);border-radius:16px;color:var(--text-2)}.empty-state h3{font:400 22px 'DM Serif Display',serif;margin:12px 0 4px;color:var(--heading)}.empty-state p{font-size:12px;margin:0}.loader{width:27px;height:27px;border:3px solid var(--border);border-top-color:var(--link);border-radius:50%;animation:spin .8s linear infinite;margin:auto}@keyframes spin{to{transform:rotate(360deg)}}.pagination{display:flex;justify-content:center;gap:6px;margin:20px 0 34px}.pagination button{min-width:34px;height:34px;border:1px solid var(--btn-border);background:var(--surface);border-radius:9px;color:var(--btn-text);font-weight:600;cursor:pointer}.pagination button.active{background:var(--btn-active-bg);color:var(--btn-active-text);border-color:var(--btn-active-bg)}.hidden{display:none!important}.page-heading{display:flex;align-items:center;gap:16px;margin:4px 0 18px}.back-button{border:1px solid var(--border-soft);background:var(--surface);color:var(--btn-text);border-radius:999px;padding:8px 13px;cursor:pointer}.info-card{padding:24px 28px}.info-card h3{font-size:15px;margin:20px 0 7px;color:var(--heading)}.info-card h3:first-child{margin-top:0}.info-card p{line-height:1.65;color:var(--text-2);margin:0 0 12px}.source-link a{color:var(--link);font-weight:600}.county-key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:15px}.key-group h4{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:0 0 9px}.key-items{display:grid;gap:7px}.key-item{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:9px;align-items:center;font-size:12px}.key-swatch{width:16px;height:16px;border-radius:5px}.key-name{font-weight:600}.key-colour{color:var(--faint);font-size:10px}.fineprint{font-size:11px!important;color:var(--faint)!important;margin-top:20px!important}.map-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.map-card{margin:0;padding:12px;min-width:0}.map-card figcaption{font-size:12px;font-weight:700;color:var(--text-2);padding:5px 5px 11px}.map-viewport{height:400px;background:var(--viewport-bg);border-radius:10px;overflow:hidden;position:relative;touch-action:none;cursor:grab}.map-viewport:active{cursor:grabbing}.map-viewport img{width:100%;height:100%;object-fit:contain;transform-origin:0 0;user-select:none;pointer-events:none}.map-controls{display:flex;justify-content:flex-end;gap:6px;margin-top:9px}.map-controls button{border:1px solid var(--field-border);background:var(--field-bg);border-radius:8px;padding:7px 12px;color:var(--btn-text);cursor:pointer}.detail-dialog{background:var(--surface);color:var(--text);border:0;border-radius:20px;padding:25px;max-width:620px;width:calc(100% - 30px);max-height:88vh;overflow:auto;box-shadow:0 20px 70px #132d3b55}.detail-dialog::backdrop{background:#102b3c88;backdrop-filter:blur(3px)}.dialog-close{position:sticky;float:right;top:0;border:0;background:var(--surface-2);border-radius:50%;width:32px;height:32px;font-size:22px;cursor:pointer}.detail-hero{display:flex;gap:18px;padding-right:35px}.detail-photo{width:140px;height:140px;object-fit:cover;border-radius:13px;background:var(--photo-bg)}.detail-title{font:400 27px 'DM Serif Display',serif;margin:6px 0 4px}.detail-scientific{font:italic 14px Georgia,serif;color:var(--muted)}.detail-section{border-top:1px solid var(--border);margin-top:18px;padding-top:14px}.detail-section h4{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 9px}.detail-section p{font-size:13px;line-height:1.6;color:var(--text-2);margin:5px 0}.detail-link{color:var(--link);font-weight:700;text-decoration:none}.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);background:var(--pool);color:var(--active-header-accent-text);padding:10px 16px;border-radius:999px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:20}.toast.show{opacity:1;transform:translate(-50%,0)}footer{display:flex;justify-content:space-between;color:var(--faint);font-size:10px;padding:8px 2px 0}.compact{margin-bottom:15px}.recent-date{font-size:11px;color:var(--faint)}.recent-highlight{border-color:var(--highlight-border);background:var(--highlight-bg)}.egg-sentinel{height:1px}.map-runway{height:55vh}.egg-card{max-width:520px;margin:0 auto;padding:12px}.egg-card img{width:100%;display:block;border-radius:10px}.egg-card figcaption{font-size:12px;font-weight:700;color:var(--text-2);text-align:center;padding:9px 5px 3px}
 @media(max-width:760px){.app-shell{padding:14px 12px}.hero{padding:22px 19px 17px;border-radius:18px}.hero-top{display:block}.hero-actions{justify-content:flex-start;padding-top:17px}.pool-count{font-size:75px}.hero-sub{font-size:15px}.tabs{margin:14px 0 18px}.tab{flex:1;padding:10px 7px;font-size:12px}.filter-grid{grid-template-columns:1fr 1fr}.filter-grid .wide{grid-column:span 2}.filters{padding:15px}.species-row{grid-template-columns:54px minmax(0,1fr) auto;gap:10px;padding:10px}.species-photo{width:54px;height:54px}.species-name{font-size:14px}.row-right{gap:0}.county-key{grid-template-columns:1fr}.map-grid{grid-template-columns:1fr}.map-viewport{height:300px}.info-card{padding:20px}.detail-photo{width:105px;height:105px}.detail-title{font-size:23px}footer{gap:10px;flex-direction:column}}
 .plain-name{border:0;background:transparent;padding:0;text-align:left;line-height:1.25}.plain-name:hover{color:var(--link);text-decoration:underline}.recent-icon{display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--link);background:var(--icon-bg)}
 
 /* ===== UI refresh: larger, more colourful desktop layout (2026-11-29) ===== */
 body{font-size:15.5px;overflow-x:hidden}
 .app-shell{max-width:1260px;padding:38px 32px 22px}
-.hero{background:linear-gradient(125deg,#d9edfb 0%,#e9e1d2 58%,#f2e3c2 100%);border-color:#c3d2da;border-radius:26px;padding:32px 36px 22px}
+.hero{background:var(--surface);border-color:var(--border);border-radius:26px;padding:32px 36px 22px}
 .hero-top{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:30px;align-items:start}
 .pool-count{font-size:clamp(80px,9vw,122px)}
 .hero-sub{font-size:19px}
@@ -26,14 +26,14 @@ body{font-size:15.5px;overflow-x:hidden}
 .season-seg{font-size:10.5px;font-weight:700;padding:5px 9px;border-radius:999px;background:var(--seg-bg);border:2px solid var(--seg);color:var(--text-2)}
 .season-seg.current{background:var(--seg);color:#12293a}
 .season-seg.next{border-style:dashed}
-.weather-card{background:linear-gradient(135deg,#cfe7f8,#eef7fd);border:1px solid #a9cde8;border-radius:18px;padding:14px 16px}
+.weather-card{background:linear-gradient(135deg,var(--surface-2),var(--surface));border:1px solid var(--border);border-radius:18px;padding:14px 16px}
 .weather-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .weather-place{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--weather-place)}
 .weather-now{font-size:19px;font-weight:700;color:var(--pool)}
 .weather-grid{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;font-size:12.5px;color:var(--text-2)}
 .tabs{margin:24px 0 26px}
 .tab{font-size:14px;padding:13px 22px}
-.filters{padding:22px;border-top:4px solid var(--lake)}
+.filters{padding:22px;border-top:4px solid var(--link)}
 .filter-grid{gap:15px}
 .filter-grid label,.filters label{font-size:12px}
 .filter-grid input,.filter-grid select,.filters input[type=search]{height:46px;font-size:14px;border-radius:11px}
@@ -82,8 +82,6 @@ h2{font-size:30px}
 
 /* ===== Theme system: semantic variables + dark theme (2026-11-29) ===== */
 html[data-theme="dark"]{color-scheme:dark;--bg:#0d1821;--paper:#0d1821;--ink:#e8f0f4;--text:#e8f0f4;--heading:#dbe9f2;--name:#e8f0f4;--text-2:#b9cbd6;--muted:#9db2bf;--faint:#93a9b8;--surface:#14232e;--card:#14232e;--surface-2:#1a2c39;--chip-bg:#1d303f;--chip-border:#33505f;--line:#2c4252;--border:#2c4252;--border-soft:#33505f;--border-strong:#33505f;--border-dash:#33505f;--field-bg:#0f1f2b;--field-border:#33505f;--btn-bg:#14232e;--btn-text:#c3d3dd;--btn-border:#33505f;--btn-active-bg:#7cc3ea;--btn-active-text:#0d2233;--tab-bg:#1d303f;--tab-text:#a9bfcc;--tab-active-bg:#7cc3ea;--tab-active-text:#0d2233;--link:#8fc3e8;--hover-bg:#1a2c39;--hover-border:#46657c;--focus-border:#7cc3ea;--focus-ring:rgba(124,195,234,.28);--highlight-bg:#12303f;--highlight-border:#3f7ea3;--pill-neutral-bg:#22384a;--pill-neutral-text:#c3d3dd;--recent-bg:#17384d;--recent-text:#a9d6f5;--rarity-bg:#3a2f14;--rarity-text:#ecd9a0;--photo-bg:#1d303f;--viewport-bg:#1d303f;--icon-bg:#1d3a4d;--pool:#cfe7f8;--hero-sub:#c3d3dd;--season-next:#e8b34b;--weather-place:#8fc3e8;--card-translucent:rgba(16,30,40,.85);--seg-bg:rgba(16,30,40,.65);--shadow:0 8px 28px rgba(0,0,0,.35)}
-html[data-theme="dark"] .hero{background:linear-gradient(125deg,#14324a 0%,#1b2a33 58%,#2e2413 100%);border-color:var(--border)}
-html[data-theme="dark"] .weather-card{background:linear-gradient(135deg,#14324a,#10222f);border-color:#2c5878}
 html[data-theme="dark"] .detail-dialog::backdrop{background:#04090d99}
 /* Elements styled inline in index.html, overridden here by specificity */
 html[data-theme="dark"] .error-box{background:#3a1d18;border-color:#7c4a3a;color:#f3c1b6}
@@ -104,8 +102,7 @@ button:disabled{cursor:not-allowed}
 
 /* Four-hourly forecast strip (2026-11-29) */
 .weather-hours{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.weather-hour{font-size:11.5px;font-weight:700;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.55);color:#33475a}
-html[data-theme="dark"] .weather-hour{background:rgba(16,30,40,.55);color:#dbe7ee}
+.weather-hour{font-size:11.5px;font-weight:700;padding:5px 9px;border-radius:999px;background:var(--chip-bg);color:var(--text-2)}
 
 /* ===== Find a species (Stage 2A) ===== */
 .find-modes{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px}
@@ -227,5 +224,186 @@ html[data-banner-season] .filters::before{content:"";position:absolute;top:0;lef
 html[data-banner-season] .season-card{backdrop-filter:blur(4px)}
 html[data-banner-season] .weather-card{border-color:var(--border)}
 .season-track .season-seg.current{box-shadow:0 1px 5px rgba(24,48,63,.18)}
-.weather-hours .weather-hour{border:1px solid rgba(51,71,90,.14)}
-html[data-theme="dark"] .weather-hours .weather-hour{border-color:rgba(219,231,238,.16)}
+.weather-hours .weather-hour{border:1px solid var(--border)}
+
+/* ===== Refined Balanced Dashboard composition (dashboard M3) =====
+   The hero's top region becomes a row of four coordinated cards -
+   species count, geographic map, season, weather - over the shared
+   header. The hero itself no longer carries a surface: the cards do.
+   The season and weather cards remain inside #hero-panel, whose
+   show/hide semantics are unchanged (Unobserved dashboard only); the
+   panel wrapper is display:contents so its two cards join the row
+   directly, and the .hidden class still removes them entirely. The
+   count card and map card stay with the shared header on every view.
+   All surfaces, borders and text come from the dynamically resolved
+   theme tokens (dashboard M2). */
+.app-shell{max-width:1200px}
+.hero{background:transparent;border-color:transparent;box-shadow:none}
+.hero-top{display:flex;flex-wrap:nowrap;gap:12px;align-items:stretch}
+.count-card{order:1;flex:1 1 0;min-width:0}
+.geo-map-card{order:2;flex:1.4 1 0;min-width:0}
+.hero-panel{display:contents}
+.season-card{order:3;flex:1.1 1 0;min-width:0;flex-wrap:wrap}
+.weather-card{order:4;flex:1.05 1 0;min-width:0}
+.season-track{flex-basis:100%}
+.count-card,.geo-map-card,.season-card,.weather-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:0 4px 16px rgba(25,44,56,.035)}
+.pool-count{font-size:52px;line-height:1.02;letter-spacing:-.02em}
+.geo-map-card{display:flex;flex-direction:column;min-height:190px}
+/* Inside the opaque count card the per-element banner bubbles are
+   retired: the card itself is the surface now. The count numeral
+   keeps the banner-derived accent colour. */
+html[data-banner-season] .eyebrow,html[data-banner-season] .pool-count,html[data-banner-season] .hero-sub{background:transparent;backdrop-filter:none;border-radius:0}
+html[data-banner-season] .eyebrow{display:block;padding:0}
+html[data-banner-season] .pool-count{display:block;padding:0}
+html[data-banner-season] .hero-sub{display:block;padding:0}
+@media(max-width:1080px){.hero-top{flex-wrap:wrap}.count-card,.geo-map-card,.season-card,.weather-card{flex:1 1 calc(50% - 6px)}}
+@media(max-width:760px){.hero-top{flex-direction:column;flex-wrap:nowrap}.count-card,.geo-map-card,.season-card,.weather-card{flex:1 1 auto}.pool-count{font-size:38px}.count-card,.geo-map-card,.season-card,.weather-card{padding:14px}}
+
+/* ===== Static geographic map card (dashboard M4) =====
+   The map card keeps its own cartographic identity (the approved
+   parchment exception): its surface adapts to light/dark appearance,
+   but the county colours inside are the data/county_colors.json
+   assignments, never themed. The map is a static SVG - no handlers,
+   no interactive affordances. */
+.hero-top{align-items:flex-start}
+.geo-map-card{background:#E8E0C9;border-color:#B5A98D;color:#3d3627}
+html[data-theme="dark"] .geo-map-card{background:#263B39;border-color:#526966;color:#e6ddc4}
+.geo-head{margin-bottom:8px}
+.geo-title{font:400 19px 'DM Serif Display',Georgia,serif;margin:0;color:inherit}
+.geo-sub{font-size:11.5px;margin:2px 0 0;opacity:.78}
+.geo-svg{width:100%;height:auto;display:block}
+.geo-neighbors path{fill:#a89a78;fill-opacity:.45;stroke:#6b5f45;stroke-opacity:.28;stroke-width:.012}
+.geo-included path{stroke:var(--geo-area-stroke,rgba(20,30,25,.4));stroke-width:.016}
+.geo-states path{fill:none;stroke:#4a4230;stroke-opacity:.57;stroke-width:.03}
+.geo-state-label{font-size:.34px;font-weight:700;fill:#4a4230;opacity:.85;letter-spacing:.05em}
+.geo-anchor path{fill:none;stroke:#12293a;stroke-width:.05}
+.geo-star{fill:#12293a;stroke:#fff;stroke-width:.015}
+html[data-theme="dark"] .geo-states path{stroke:#d8cfb4}
+html[data-theme="dark"] .geo-state-label{fill:#d8cfb4}
+html[data-theme="dark"] .geo-anchor path{stroke:#f5eeda}
+html[data-theme="dark"] .geo-star{fill:#f5eeda;stroke:#12293a}
+.geo-legend{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;margin:10px 0 0;padding:0;font-size:11px}
+.geo-legend li{display:flex;align-items:center;gap:7px;min-width:0}
+.geo-swatch{width:15px;height:15px;border-radius:4px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center}
+.geo-swatch-star{background:transparent;color:#12293a;font-size:15px}
+html[data-theme="dark"] .geo-swatch-star{color:#f5eeda}
+.geo-swatch-area{border:1px solid rgba(20,30,25,.4)}
+.geo-swatch-other{background:#a89a78;opacity:.65;border:1px solid #6b5f45}
+.geo-swatch-state{background:transparent;border-top:3px solid #4a4230;border-radius:0;height:0;width:16px}
+html[data-theme="dark"] .geo-swatch-state{border-top-color:#d8cfb4}
+.geo-placeholder{border:1.5px dashed currentColor;border-radius:10px;padding:18px 14px;text-align:center;flex:1;display:flex;flex-direction:column;justify-content:center;min-height:220px}
+.geo-placeholder p{margin:0;font-size:12px;line-height:1.55}
+.geo-placeholder .geo-placeholder-title{font-weight:700;font-size:13px;margin:0 0 6px}
+
+/* ===== Utility bar (dashboard M5; placement and restyle revised
+   2026-11-30) =====
+   The existing Light/Dark toggle, the existing Zoom control, and the
+   Sunrise/Moonrise segments are consolidated into one bar, available
+   on every view and in every season. The Sunrise/Moonrise group (and
+   its divider) appears only when the active profile has at least two
+   actual banner choices (D5) - src/seasonal-theme.js owns that hidden
+   state, exactly as before; only its placement changed.
+   REVISION (Elijah, 2026-11-30, reversing the D5 fixed bar): the bar
+   is no longer fixed to the viewport. It sits in ordinary document
+   flow at the end of the page content (after the footer, inside
+   .app-shell), reached by scrolling, and it is styled as one of the
+   dashboard's own cards - the theme's card surface and border from
+   the dynamically resolved tokens, 12px radius, the cards' shadow
+   and spacing rhythm, aligned with the page content width. The
+   compensating bottom padding that existed only to clear the fixed
+   bar is removed (the shell keeps its ordinary bottom padding), the
+   toast returns to its original offset, and the bar keeps a
+   safe-area inset in its own bottom padding. */
+.utility-bar{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));box-shadow:0 4px 16px rgba(25,44,56,.035);margin:18px 0 2px;flex-wrap:wrap;justify-content:center}
+.utility-group{display:flex;align-items:center;gap:8px}
+.utility-label{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.utility-divider{width:1px;align-self:stretch;background:var(--border)}
+#bg-toggle[hidden] + #bg-divider{display:none}
+.utility-bar .bg-toggle{position:static;transform:none;background:var(--chip-bg);border:1px solid var(--chip-border);box-shadow:none;backdrop-filter:none;padding:3px;border-radius:999px}
+.utility-bar .bg-seg.active{background:var(--tab-active-bg);color:var(--tab-active-text)}
+.utility-bar .header-pill{padding:8px 13px}
+.app-shell{padding-bottom:20px}
+.toast{bottom:22px}
+@media(min-width:761px){.utility-bar{flex-wrap:nowrap}}
+@media(max-width:760px){.utility-bar{gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}.utility-label{display:none}.utility-bar .bg-toggle-label{display:none}.app-shell{padding-bottom:12px}}
+
+/* ===== Search / species-list composition (dashboard M6) =====
+   Desktop: filters sit beside the results in a two-column layout.
+   Mobile and narrow widths keep the stacked arrangement. Only the
+   arrangement changes - every control keeps its ID, order, and
+   behaviour, and species-row dimensions are untouched. */
+@media(min-width:901px){
+  #list-view{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-areas:"filters heading" "filters list" "filters pagination";column-gap:16px;align-items:start}
+  #list-view .filters{grid-area:filters;margin-bottom:0}
+  #list-view .list-heading{grid-area:heading}
+  #list-view #species-list{grid-area:list}
+  #list-view #pagination{grid-area:pagination}
+  #list-view .filter-grid{grid-template-columns:1fr}
+  #list-view .filter-grid .wide{grid-column:span 1}
+}
+
+/* ===== Post-approval refinements (2026-11-30) =====
+   Three confirmed changes, presentation only:
+   1. The four status pills (the three context chips and the Last
+      sync line) leave the row under the header and stack vertically
+      in the left column, directly beneath the species-count card, as
+      their own pills. The Sync control moves out of the hero actions
+      to the TOP of that stack, sized up as its primary item (its
+      behaviour and state classes are unchanged - the app wires it
+      by ID). The remaining hero actions (Find / Information / Map)
+      stay where they were. The .count-column wrapper takes the
+      count card's place as the first dashboard flex item; the card
+      itself keeps its styling inside it.
+   2. The weather card's four-hourly forecast strip is retired. In
+      its place: two small pills with the forecast in 6 and in 12
+      hours (hour and temperature from the same forecast response),
+      an inclement-weather symbol beside the hour only when that
+      hour is inclement, and a clock showing the current time in the
+      Anchor County's timezone (resolved from the active profile).
+   3. The season wheel's date moves into the wheel's centre in
+      abbreviated form ("Nov 15"); the old below-wheel date line is
+      removed, so its .season-date rules above are now inert, like
+      the retired .display-options rules. */
+.count-column{order:1;flex:1 1 0;min-width:0;display:flex;flex-direction:column}
+.count-column .count-card{order:0;flex:0 0 auto;width:100%}
+.count-pills{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:10px}
+.count-pills .sync-button{border-radius:999px;padding:12px 22px;font:700 14.5px 'DM Sans',sans-serif;cursor:pointer}
+.count-pills .context-chips{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:0}
+.count-pills .sync-meta{display:inline-block;margin-top:0;font-size:11px;font-weight:600;color:var(--text-2);background:var(--chip-bg);border:1px solid var(--chip-border);border-radius:999px;padding:7px 11px}
+@media(max-width:1080px){.count-column{flex:1 1 calc(50% - 6px)}}
+@media(max-width:760px){.count-column{flex:1 1 auto;width:100%}}
+.weather-clock{font-size:12.5px;font-weight:700;color:var(--text-2);font-variant-numeric:tabular-nums}
+.weather-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.weather-pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;padding:5px 9px;border-radius:999px;background:var(--chip-bg);border:1px solid var(--border);color:var(--text-2)}
+.wx-pill-offset{font-size:10px;font-weight:700;letter-spacing:.05em;color:var(--muted)}
+.wx-pill-icon{flex:0 0 auto}
+.season-ring .ring-date{font-family:'DM Sans',system-ui,sans-serif;font-size:15.5px;font-weight:700;fill:var(--pool)}
+
+/* ===== Header navigation bar (2026-11-30, owner-authorized) =====
+   The view navigation is now a header bar of clickable page entries
+   in exactly this order: Home, Map, Find a species, Information. The
+   bar replaces the retired .hero-actions row (its rules above are
+   inert now, per the project's precedent for retired markup) and
+   takes the tab row's track treatment - the same theme tokens the
+   tabs and the utility bar's segmented control use - so it follows
+   the runtime palette in light and dark, and the banner treatment
+   when artwork is active. Home is the existing Unobserved dashboard
+   entry, renamed; it carries the bar's active (current page) state,
+   managed by the app's existing tab activation exactly as before.
+   The Recently observed / Targets tabs keep their own row below the
+   header, unchanged. Entry order in the bar is the shell's business:
+   it re-sequences the bar's entry points from the saved layout,
+   whose default order the feature registry now declares. */
+.header-nav{display:flex;flex-wrap:wrap;gap:4px;background:var(--tab-bg);padding:5px;border-radius:999px;margin-top:14px}
+.nav-entry{flex:1 1 auto;border:0;background:transparent;color:var(--tab-text);border-radius:999px;padding:11px 18px;font:600 13.5px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
+.nav-entry:hover{color:var(--text)}
+.nav-entry.active{background:var(--tab-active-bg);color:var(--tab-active-text);box-shadow:0 2px 6px #1830442a}
+html[data-banner-season] .header-nav{background:var(--active-bubble);backdrop-filter:blur(4px)}
+html[data-banner-season] .nav-entry.active{background:var(--active-header-accent);color:var(--active-header-accent-text)}
+@media(max-width:760px){.header-nav{margin-top:12px}.nav-entry{padding:10px 7px;font-size:12px}}
+
+/* Recently Observed infraspecies qualification (taxonomic correction
+   extension, 2026-11-30): the pill that names the find observation's
+   actual infraspecies identification beside its parent species entry.
+   Chip tokens, so it follows the runtime theme in both appearances. */
+.id-pill{background:var(--chip-bg);color:var(--text-2);border:1px solid var(--chip-border)}
