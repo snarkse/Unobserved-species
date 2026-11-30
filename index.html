@@ -9,10 +9,12 @@
   <script>try{var t=localStorage.getItem('tcus-theme')||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0d1821':'#e9e1d2');}catch(e){}</script>
 </head>
 <body>
+  <div class="page-stack">
+  <div class="banner-layer" id="banner-layer" aria-hidden="true"><img class="banner-img" id="banner-img" alt=""><div class="fade-band"></div></div>
   <div class="app-shell">
     <header class="hero">
       <div class="hero-top">
-        <div class="hero-main"><div class="eyebrow">TWIN CITIES · MINNESOTA & WISCONSIN</div><div class="pool-count" id="pool-count">—</div><p class="hero-sub">species <strong>ahoppe2025</strong> has never observed anywhere.</p></div>
+        <div class="hero-main"><div class="eyebrow">TWIN CITIES · MINNESOTA & WISCONSIN</div><div class="pool-count" id="pool-count">—</div><p class="hero-sub">species <strong class="observer-name">ahoppe2025</strong> has never observed anywhere.</p></div>
         <aside class="hero-panel" id="hero-panel" aria-label="Current ecological season and weather for the Twin Cities">
           <div class="season-card">
             <div class="season-ring" id="season-ring" role="img" aria-label="Ring of the six ecological seasons with the current season highlighted"></div>
@@ -34,18 +36,18 @@
         </aside>
       </div>
       <div class="context-chips"><span>35 counties · centered on St. Paul</span><span>Research Grade · 3+ observations</span><span>Global observer exclusion</span></div>
-      <div class="hero-actions"><button id="sync-button" class="sync-button sync-needed">↻ Sync now</button><button id="info-button" class="header-pill">Information</button><button id="map-button" class="header-pill">Map</button></div>
+      <div class="hero-actions"><button id="sync-button" class="sync-button sync-needed">↻ Sync now</button><button id="find-button" class="header-pill" data-feature-entry="find-a-species">Find a species</button><button id="info-button" class="header-pill" data-feature-entry="information">Information</button><button id="map-button" class="header-pill" data-feature-entry="area-map">Map</button></div>
       <div class="sync-meta" id="sync-meta">Not yet synced · waiting for iNaturalist data</div>
     </header>
 
     <nav class="tabs" aria-label="Main views">
-      <button class="tab active" data-tab="unobserved">Unobserved</button>
-      <button class="tab" data-tab="recent">Recently observed</button>
-      <button class="tab" data-tab="targets">Targets <span id="target-count" class="tiny-count">0</span></button>
+      <button class="tab active" data-feature-entry="unobserved-species">Unobserved</button>
+      <button class="tab" data-feature-entry="recently-observed">Recently observed</button>
+      <button class="tab" data-feature-entry="saved-targets">Targets <span id="target-count" class="tiny-count">0</span></button>
     </nav>
 
     <main>
-      <section id="list-view" class="view">
+      <section id="list-view" class="view" data-feature-view="unobserved-species saved-targets">
         <div class="filters card">
           <div class="filter-grid">
             <label class="wide">Search species or higher group<input id="search" type="search" placeholder="Common name, scientific name, family, order…"></label>
@@ -62,21 +64,38 @@
         <div id="pagination" class="pagination"></div>
       </section>
 
-      <section id="recent-view" class="view hidden">
+      <section id="recent-view" class="view hidden" data-feature-view="recently-observed">
         <div class="list-heading"><div><h2>Recently observed</h2><p class="muted">Species that have newly left the unobserved pool.</p></div></div>
         <div id="recent-list" class="species-list"></div>
       </section>
 
-      <section id="targets-view" class="view hidden">
+      <section id="targets-view" class="view hidden" data-feature-view="saved-targets">
         <div class="list-heading"><div><h2>Your targets</h2><p class="muted">Star species to keep a personal field shortlist.</p></div></div>
         <div class="filters card compact"><label class="wide">Search targets<input id="target-search" type="search" placeholder="Search your saved targets…"></label></div>
         <div id="targets-list" class="species-list"></div>
       </section>
 
-      <section id="info-view" class="view hidden">
+      <section id="blank-view" class="view hidden">
+        <div class="page-heading"><h2>Set up this installation</h2></div>
+        <article class="card info-card">
+          <h3>No observer or search area is configured</h3>
+          <p>This copy of the tool has not been set up yet, so there is no homepage to show: no observer identity, no county list, and no weather location has been configured, and no sync has been started. A configured installation's information is not displayed here, because this installation is not one.</p>
+          <p>Setup has two steps:</p>
+          <ol id="blank-steps" class="blank-steps"></ol>
+          <p><button id="blank-begin" class="header-pill">Begin setup</button></p>
+          <p class="fineprint">The setup interface arrives in a later stage. Until then this state is deliberate and safe: no iNaturalist requests are made, no weather is loaded, and any other data stored in this browser is left untouched. A configured installation can be initialized later without clearing anything.</p>
+        </article>
+      </section>
+
+      <section id="find-view" class="view hidden" data-feature-view="find-a-species">
+        <div class="page-heading"><button class="back-button" data-back>← Back</button><h2>Find a species</h2></div>
+        <div id="find-content"><div class="empty-state"><h3>Preparing recommendations</h3><p>Ranking the synced pool by observation history and checking today's conditions.</p></div></div>
+      </section>
+
+      <section id="info-view" class="view hidden" data-feature-view="information">
         <div class="page-heading"><button class="back-button" data-back>← Back</button><h2>Information</h2></div>
         <article class="card info-card">
-          <h3>What this tool does</h3><p>This is a field-search tool for species recorded in the 35 counties around St. Paul, Minnesota, and western Wisconsin that <strong>ahoppe2025</strong> has never observed anywhere.</p>
+          <h3>What this tool does</h3><p>This is a field-search tool for species recorded in the 35 counties around St. Paul, Minnesota, and western Wisconsin that <strong class="observer-name">ahoppe2025</strong> has never observed anywhere.</p>
           <h3>How the pool is calculated</h3><p>A species appears only when it has at least <strong>three Research Grade observations</strong> across the selected area and the observer has never recorded it anywhere on iNaturalist. The exclusion is global, not limited to these counties. Needs ID and Casual observations do not count toward the pool or county totals.</p>
           <h3>Data sources and timing</h3><p>Species counts, taxonomy, photos, establishment and conservation information, and observations come from the read-only public iNaturalist API. Bird rarity uses the Minnesota Ornithologists’ Union checklist. The data is cached in this browser and refreshed daily or on demand.</p>
           <p class="source-link"><a href="https://moumn.org/mourc/MOURC%20Checklist.pdf" target="_blank" rel="noopener">MOU Records Committee · 2024 annotated Minnesota bird checklist ↗</a></p>
@@ -86,7 +105,7 @@
         </article>
       </section>
 
-      <section id="map-view" class="view hidden">
+      <section id="map-view" class="view hidden" data-feature-view="area-map">
         <div class="page-heading"><button class="back-button" data-back>← Back</button><h2>Maps</h2></div>
         <div class="map-grid">
           <figure class="card map-card"><figcaption>Regional ecosystem groups · map v8</figcaption><div class="map-viewport" data-map><img src="images/twin-cities-area-map.jpg" alt="Twin Cities 35-county area map grouped by ecosystem region"></div><div class="map-controls"><button data-zoom="out">−</button><button data-zoom="in">+</button><button data-zoom="reset">Reset</button></div></figure>
@@ -104,6 +123,13 @@
       <label class="zoom-label">Zoom <select id="zoom-select" aria-label="Element zoom"><option value="25">25%</option><option value="50">50%</option><option value="75">75%</option><option value="100" selected>100%</option><option value="125">125%</option><option value="150">150%</option><option value="175">175%</option><option value="200">200%</option><option value="225">225%</option><option value="250">250%</option><option value="275">275%</option><option value="300">300%</option></select></label>
     </div>
     <footer><span>Twin Cities Unobserved Species Search</span><span>Read-only · iNaturalist public API</span></footer>
+  </div>
+  </div>
+
+  <div class="bg-toggle" id="bg-toggle" role="group" aria-label="Background artwork" hidden>
+    <button type="button" class="bg-seg" data-bg-period="day" aria-pressed="false">Sunrise</button>
+    <button type="button" class="bg-seg" data-bg-period="night" aria-pressed="false">Moonrise</button>
+    <span class="bg-toggle-label" aria-hidden="true">Background</span>
   </div>
 
   <dialog id="detail-dialog" class="detail-dialog"><button class="dialog-close" aria-label="Close">×</button><div id="detail-content"></div></dialog>

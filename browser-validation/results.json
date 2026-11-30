@@ -1,0 +1,293 @@
+{
+  "browserVersion": "Chrome/158.0.8127.88",
+  "blockedHosts": {
+    "fonts.googleapis.com": 50,
+    "moumn.org": 49,
+    "api.open-meteo.com": 16,
+    "api.inaturalist.org": 13
+  },
+  "results": [
+    {
+      "group": "default",
+      "name": "cold start renders homepage hero",
+      "pass": true,
+      "evidence": "sync-meta: Refreshing from iNaturalist…"
+    },
+    {
+      "group": "default",
+      "name": "cold start with no pool: pool-dependent features gated (dependency missing)",
+      "pass": true,
+      "evidence": "find visible=false, unobserved visible=false (species-pool unavailable: no cache, external API blocked)"
+    },
+    {
+      "group": "default",
+      "name": "cached start renders seeded pool",
+      "pass": true,
+      "evidence": "pool-count=3, species rows=3"
+    },
+    {
+      "group": "default",
+      "name": "entry-point order (tabs)",
+      "pass": true,
+      "evidence": "unobserved-species, recently-observed, saved-targets"
+    },
+    {
+      "group": "default",
+      "name": "entry-point order (pills)",
+      "pass": true,
+      "evidence": "find-a-species, information, area-map"
+    },
+    {
+      "group": "default",
+      "name": "Recently observed tab opens its view",
+      "pass": true,
+      "evidence": "recent visible=true, list visible=false"
+    },
+    {
+      "group": "default",
+      "name": "Targets tab shows shared list view plus targets view",
+      "pass": true,
+      "evidence": "targets visible=true, shared list visible=true"
+    },
+    {
+      "group": "default",
+      "name": "Unobserved tab returns to list view only",
+      "pass": true,
+      "evidence": "list=true, targets hidden=true"
+    },
+    {
+      "group": "default",
+      "name": "Information pill opens info view",
+      "pass": true,
+      "evidence": ""
+    },
+    {
+      "group": "default",
+      "name": "Map pill opens map view",
+      "pass": true,
+      "evidence": ""
+    },
+    {
+      "group": "find",
+      "name": "Find a Species opens via its own opener and renders",
+      "pass": true,
+      "evidence": " Daytime searching Nighttime searching Daytime searching is the default. Night mode ranks species that can genuinely be searched after dark. Rankings computed 1"
+    },
+    {
+      "group": "find",
+      "name": "Nighttime selection switches mode",
+      "pass": true,
+      "evidence": " Daytime searching Nighttime searching Night mode is a functional search mode, separate from the Light/Dark appearance setting. Rankings computed 11/30/2026, 5:"
+    },
+    {
+      "group": "shell",
+      "name": "no visible entry point opens to an empty view (default app)",
+      "pass": true,
+      "evidence": "unobserved-species:view-ok; recently-observed:view-ok; saved-targets:view-ok; information:view-ok; area-map:view-ok"
+    },
+    {
+      "group": "shell",
+      "name": "saved-layout reorder changes actual tab order",
+      "pass": true,
+      "evidence": "saved-targets, recently-observed, unobserved-species"
+    },
+    {
+      "group": "shell",
+      "name": "active-tab fallback when default tab is disabled",
+      "pass": true,
+      "evidence": "unobserved visible=false, visible active tab=recently-observed, recent view=true"
+    },
+    {
+      "group": "shell",
+      "name": "disabling a feature removes its entry point",
+      "pass": true,
+      "evidence": "area-map entry visible=false"
+    },
+    {
+      "group": "responsive",
+      "name": "desktop 1280x800: no horizontal overflow",
+      "pass": true,
+      "evidence": "scrollWidth=1280, innerWidth=1280"
+    },
+    {
+      "group": "responsive",
+      "name": "mobile 390x844: layout renders, tabs present",
+      "pass": true,
+      "evidence": "scrollWidth=390, tabs=unobserved-species:17-142 recently-observed:146-257 saved-targets:261-373"
+    },
+    {
+      "group": "shell",
+      "name": "missing declared view: pill entry point hidden (area-map, map-view removed)",
+      "pass": true,
+      "evidence": "map entry visible=false, information entry visible=true"
+    },
+    {
+      "group": "shell",
+      "name": "new feature appears after registration + layout enable (no shell change)",
+      "pass": true,
+      "evidence": "journal entry visible=true"
+    },
+    {
+      "group": "shell",
+      "name": "new feature opens its own view through the generic mechanism",
+      "pass": true,
+      "evidence": "journal view visible=true"
+    },
+    {
+      "group": "blank",
+      "name": "blank homepage appears with onboarding entry point",
+      "pass": true,
+      "evidence": "blank visible=true, title=\"Unobserved Species Search - setup\""
+    },
+    {
+      "group": "blank",
+      "name": "no Twin Cities homepage chrome or entry points shown",
+      "pass": true,
+      "evidence": "hero display=none, tabs display=none"
+    },
+    {
+      "group": "blank",
+      "name": "no storage writes in blank state (fresh origin)",
+      "pass": true,
+      "evidence": "idb databases=[], idb keys=null, localStorage keys=[]"
+    },
+    {
+      "group": "theme",
+      "name": "Autumnal day: swan artwork, day tokens, control shown",
+      "pass": true,
+      "evidence": "{\"season\":\"autumnal\",\"period\":\"day\",\"img\":\"backgrounds/twin-cities/autumnal/day.webp\",\"layerVisible\":true,\"controlHidden\":false,\"fade\":\"rgb(198, 219, 225)\",\"seasonName\":\"Late Autumnal\"}"
+    },
+    {
+      "group": "theme",
+      "name": "only the selected asset is requested (on-demand loading)",
+      "pass": true,
+      "evidence": "http://127.0.0.1:8077/backgrounds/twin-cities/autumnal/day.webp, http://127.0.0.1:8077/backgrounds/twin-cities/autumnal/day.webp"
+    },
+    {
+      "group": "theme",
+      "name": "banner present behind header on all four views",
+      "pass": true,
+      "evidence": "information:banner-ok; area-map:banner-ok; find-a-species:banner-ok; unobserved:true"
+    },
+    {
+      "group": "theme",
+      "name": "Map interactions unchanged (zoom in / reset)",
+      "pass": true,
+      "evidence": "after zoom-in: translate(-37.1367px, -56.1562px) scale(1.25); after reset: translate(0px, 0px) scale(1)"
+    },
+    {
+      "group": "theme",
+      "name": "Autumnal night (sun rule, after sunset): beaver artwork",
+      "pass": true,
+      "evidence": "{\"season\":\"autumnal\",\"period\":\"night\",\"img\":\"backgrounds/twin-cities/autumnal/night.webp\",\"layerVisible\":true,\"controlHidden\":false,\"fade\":\"rgb(169, 191, 209)\",\"seasonName\":\"Late Autumnal\"}"
+    },
+    {
+      "group": "theme",
+      "name": "Hibernal day: fisher artwork",
+      "pass": true,
+      "evidence": "{\"season\":\"hibernal\",\"period\":\"day\",\"img\":\"backgrounds/twin-cities/hibernal/day.webp\",\"layerVisible\":true,\"controlHidden\":false,\"fade\":\"rgb(207, 219, 236)\",\"seasonName\":\"Early Hibernal\"}"
+    },
+    {
+      "group": "theme",
+      "name": "Hibernal day mobile 390x844: no horizontal overflow, control reachable",
+      "pass": true,
+      "evidence": "scrollWidth=390"
+    },
+    {
+      "group": "theme",
+      "name": "Hibernal night (sun rule): owl artwork",
+      "pass": true,
+      "evidence": "{\"season\":\"hibernal\",\"period\":\"night\",\"img\":\"backgrounds/twin-cities/hibernal/night.webp\",\"layerVisible\":true,\"controlHidden\":false,\"fade\":\"rgb(177, 192, 216)\",\"seasonName\":\"Early Hibernal\"}"
+    },
+    {
+      "group": "theme",
+      "name": "Estival (unpopulated): neutral fallback, no banner, no control",
+      "pass": true,
+      "evidence": "{\"season\":null,\"period\":null,\"img\":null,\"layerVisible\":false,\"controlHidden\":true,\"fade\":\"rgb(247, 245, 239)\",\"seasonName\":\"Mid Estival\"}"
+    },
+    {
+      "group": "theme",
+      "name": "fallback season requests no backgrounds/ asset",
+      "pass": true,
+      "evidence": "(none)"
+    },
+    {
+      "group": "theme",
+      "name": "season boundaries: panel season and banner season agree (Feb 28/29, Mar 1, May 1, Jun 15, Aug 15, Sep 15, Nov 30, Dec 1)",
+      "pass": true,
+      "evidence": "2027-02-28:Late Hibernal->hibernal; 2028-02-29:Late Hibernal->hibernal; 2026-03-01:Early Prevernal->null; 2026-05-01:Early Vernal->null; 2026-06-15:Early Estival->null; 2026-08-15:Early Serotinal->null; 2026-09-15:Early Autumnal->autumnal; 2026-11-30:Late Autumnal->autumnal; 2026-12-01:Early Hibernal->hibernal"
+    },
+    {
+      "group": "theme",
+      "name": "no override written before any explicit choice",
+      "pass": true,
+      "evidence": "tcus-bg-override=null"
+    },
+    {
+      "group": "theme",
+      "name": "control aria-labels name the manifest animals",
+      "pass": true,
+      "evidence": "{\"day\":\"Sunrise background (Trumpeter Swan)\",\"night\":\"Moonrise background (American Beaver)\"}"
+    },
+    {
+      "group": "theme",
+      "name": "explicit Moonrise choice applies immediately and is recorded with the sun period",
+      "pass": true,
+      "evidence": "period=night, stored={\"period\":\"night\",\"sunPeriod\":\"day\"}"
+    },
+    {
+      "group": "theme",
+      "name": "override persists across reload within the same sun period",
+      "pass": true,
+      "evidence": "{\"season\":\"autumnal\",\"period\":\"night\",\"img\":\"backgrounds/twin-cities/autumnal/night.webp\",\"layerVisible\":true,\"controlHidden\":false,\"fade\":\"rgb(169, 191, 209)\",\"seasonName\":\"Late Autumnal\"}"
+    },
+    {
+      "group": "theme",
+      "name": "override clears at the next sun boundary; sun rule resumes",
+      "pass": true,
+      "evidence": "period=night, stored=null"
+    },
+    {
+      "group": "theme",
+      "name": "dark appearance x day banner: dark token variants",
+      "pass": true,
+      "evidence": "fade=rgb(44, 71, 83)"
+    },
+    {
+      "group": "theme",
+      "name": "dark appearance x night banner: dark night tokens",
+      "pass": true,
+      "evidence": "fade=rgb(29, 53, 76)"
+    },
+    {
+      "group": "theme",
+      "name": "device-preference fallback retained (no saved key follows the device)",
+      "pass": true,
+      "evidence": "device light -> light, device dark -> dark"
+    },
+    {
+      "group": "theme",
+      "name": "saved tcus-theme preference takes precedence over the device",
+      "pass": true,
+      "evidence": "saved light + device dark -> light"
+    },
+    {
+      "group": "theme",
+      "name": "mobile Autumnal day: banner + control within viewport",
+      "pass": true,
+      "evidence": "{\"hidden\":false,\"left\":53,\"right\":337,\"iw\":390}"
+    },
+    {
+      "group": "theme",
+      "name": "blank installation: no banner state, control hidden, zero theme storage writes",
+      "pass": true,
+      "evidence": "{\"bannerSeason\":null,\"controlHidden\":true,\"override\":null,\"lsKeys\":[]}"
+    },
+    {
+      "group": "theme",
+      "name": "blank installation requests no backgrounds/ asset",
+      "pass": true,
+      "evidence": "(none)"
+    }
+  ]
+}

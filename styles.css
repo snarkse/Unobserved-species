@@ -106,3 +106,126 @@ button:disabled{cursor:not-allowed}
 .weather-hours{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .weather-hour{font-size:11.5px;font-weight:700;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.55);color:#33475a}
 html[data-theme="dark"] .weather-hour{background:rgba(16,30,40,.55);color:#dbe7ee}
+
+/* ===== Find a species (Stage 2A) ===== */
+.find-modes{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px}
+.find-mode-note{margin:4px 0 14px}
+.find-spotlight{padding:18px;margin-bottom:16px}
+.find-spotlight .detail-photo{max-width:100%;border-radius:12px}
+.find-tax{margin:10px 0 4px}
+.tax-pill{background:var(--chip-bg);border:1px solid var(--chip-border);color:var(--text-2)}
+.target-pill{background:#f5c542;color:#231a00;font-weight:700}
+.find-factors{font-size:12.5px;margin:6px 0 10px}
+.find-verdict{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:12px 0}
+.find-verdict p{margin:6px 0 0}
+.verdict-good{border-color:#3f7ea3;background:var(--highlight-bg)}
+.verdict-warn{border-color:#b98a2f;background:var(--rarity-bg)}
+.verdict-bad{border-color:#a34a3f;background:var(--highlight-bg)}
+.find-note{border:1px dashed var(--border-dash);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface-2)}
+.find-alts-title{margin:18px 0 8px}
+.verdict-chip{text-transform:capitalize}
+.verdict-chip.invalidated{background:#a34a3f;color:#fff}
+.verdict-chip.weakened{background:#b98a2f;color:#fff}
+.verdict-chip.favorable{background:#2e7d4f;color:#fff}
+.find-evidence,.find-weather{padding:14px 18px;margin:14px 0}
+.find-evidence summary,.find-weather summary{cursor:pointer;font-weight:700}
+.find-alt{padding:16px 18px;margin:14px 0}
+
+/* ===== Seasonal banner token layer (Stage 2A aesthetic integration, M3) =====
+   Banner-derived tokens transcribed verbatim from the reference Space's
+   theme.css tables; the same values are the data home in
+   src/theme-manifest.js (a unit test checks the two transcriptions agree).
+   Only this banner-derived group transfers - the candidate's own palette
+   above is untouched, and no existing token is renamed or redefined.
+   The --active-* pointers default to the candidate's own surfaces (the
+   neutral fallback); src/seasonal-theme.js points them at the active
+   banner state by setting data-banner-season / data-banner-period on
+   <html>, and the selectors below do the rest - in both appearances. */
+:root{
+  --fade-day:#c6dbe1;--fade-night:#a9bfd1;--fade-hib-day:#cfdbec;--fade-hib-night:#b1c0d8;
+  --fade-band-day:#5d6b67;--fade-band-night:#192b3c;--fade-band-hib-day:#bcc4d2;--fade-band-hib-night:#637aa0;
+  --bubble-day:rgb(224 238 238 / 0.62);--bubble-night:rgb(208 224 238 / 0.62);--bubble-hib-day:rgb(168 185 207 / 0.62);--bubble-hib-night:rgb(115 143 187 / 0.62);
+  --header-accent-day:#2f4f3e;--header-accent-text-day:#ffffff;--header-accent-night:#274b66;--header-accent-text-night:#ffffff;
+  --header-accent-hib-day:#313e33;--header-accent-hib-text-day:#ffffff;--header-accent-hib-night:#12233b;--header-accent-hib-text-night:#ffffff;
+  --band-day:linear-gradient(90deg, #46685a, #759092, #c49a2a);--band-night:linear-gradient(90deg, #2c4a63, #4a86a0, #a9bfd1);
+  --band-hib-day:linear-gradient(90deg, #313e33, #5f7685, #7a6054);--band-hib-night:linear-gradient(90deg, #0c1a32, #1a3358, #738fbb);
+  --active-fade:var(--bg);--active-fade-band:var(--bg);--active-bubble:var(--bubble-day);--active-header-accent:var(--pool);--active-header-accent-text:#ffffff;--active-band:var(--band-day);
+}
+html[data-theme="dark"]{
+  --fade-day:#2c4753;--fade-night:#1d354c;--fade-hib-day:#2f4256;--fade-hib-night:#12233b;
+  --bubble-day:rgb(34 54 58 / 0.62);--bubble-night:rgb(23 40 56 / 0.62);--bubble-hib-day:rgb(34 44 56 / 0.62);--bubble-hib-night:rgb(12 26 44 / 0.62);
+  --header-accent-day:#a9c795;--header-accent-text-day:#16200f;--header-accent-night:#8fc1d9;--header-accent-text-night:#0b2233;
+  --header-accent-hib-day:#b0c2b4;--header-accent-hib-text-day:#14231a;--header-accent-hib-night:#aec6e8;--header-accent-hib-text-night:#0a1f33;
+  --band-day:linear-gradient(90deg, #2c4753, #5d7a80, #b98f24);--band-night:linear-gradient(90deg, #274b66, #4a86a0, #8fc1d9);
+  --band-hib-day:linear-gradient(90deg, #232d26, #43596a, #6b5443);--band-hib-night:linear-gradient(90deg, #0a1526, #1a3358, #7b96bf);
+}
+/* Pointer resolution per banner state (fade-band values are
+   appearance-independent, so they point at the :root set in both themes) */
+html[data-banner-season="autumnal"][data-banner-period="day"]{--active-fade:var(--fade-day);--active-fade-band:var(--fade-band-day);--active-bubble:var(--bubble-day);--active-header-accent:var(--header-accent-day);--active-header-accent-text:var(--header-accent-text-day);--active-band:var(--band-day)}
+html[data-banner-season="autumnal"][data-banner-period="night"]{--active-fade:var(--fade-night);--active-fade-band:var(--fade-band-night);--active-bubble:var(--bubble-night);--active-header-accent:var(--header-accent-night);--active-header-accent-text:var(--header-accent-text-night);--active-band:var(--band-night)}
+html[data-banner-season="hibernal"][data-banner-period="day"]{--active-fade:var(--fade-hib-day);--active-fade-band:var(--fade-band-hib-day);--active-bubble:var(--bubble-hib-day);--active-header-accent:var(--header-accent-hib-day);--active-header-accent-text:var(--header-accent-hib-text-day);--active-band:var(--band-hib-day)}
+html[data-banner-season="hibernal"][data-banner-period="night"]{--active-fade:var(--fade-hib-night);--active-fade-band:var(--fade-band-hib-night);--active-bubble:var(--bubble-hib-night);--active-header-accent:var(--header-accent-hib-night);--active-header-accent-text:var(--header-accent-hib-text-night);--active-band:var(--band-hib-night)}
+
+/* Stage 2A corrections: blank installation state */
+.blank-steps{margin:10px 0 14px;padding-left:22px}
+.blank-steps li{margin:6px 0}
+
+/* ===== Seasonal banner layer and header over artwork (M4) =====
+   The banner layer and the app shell share one grid cell: the artwork
+   sits at the page top at natural proportions, the header cluster
+   overlays its upper region, and the fade band below the artwork
+   grades from the artwork's bottom-edge tone into the fade colour,
+   which then becomes the page background. The layer exists only while
+   src/seasonal-theme.js has resolved a populated banner state
+   (data-banner-season on <html>); otherwise the page is exactly the
+   baseline layout. The banner backs the persistent header on every
+   view - it is a header region, never a full-page background. */
+.page-stack{display:grid}
+.page-stack>*{grid-area:1/1}
+.banner-layer{display:none;align-self:start;width:100%}
+html[data-banner-season] .banner-layer{display:block}
+html[data-banner-season] body{background:var(--active-fade)}
+.banner-img{display:block;width:100%;height:auto}
+.fade-band{background:linear-gradient(var(--active-fade-band),var(--active-fade))}
+html[data-banner-period="day"] .fade-band{height:min(42vw,560px)}
+html[data-banner-period="night"] .fade-band{height:min(18vw,260px)}
+.app-shell{position:relative;z-index:1}
+html[data-banner-season] .app-shell{padding-top:clamp(18px,3.75vw,60px)}
+html[data-banner-season] .hero{background:transparent;border-color:transparent;box-shadow:none;min-height:min(66.67vw,860px)}
+/* Translucent header bubbles over the artwork (the season/weather
+   panel keeps its own untinted treatment; the Sync button keeps its
+   state colours - neither follows the banner tint) */
+html[data-banner-season] .eyebrow{display:inline-block;background:var(--active-bubble);backdrop-filter:blur(4px);border-radius:9px;padding:5px 9px}
+html[data-banner-season] .pool-count{display:inline-block;background:var(--active-bubble);backdrop-filter:blur(4px);border-radius:16px;padding:4px 18px 10px;color:var(--active-header-accent)}
+html[data-banner-season] .hero-sub{display:inline-block;background:var(--active-bubble);backdrop-filter:blur(4px);border-radius:10px;padding:6px 11px}
+html[data-banner-season] .sync-meta{display:inline-block;background:var(--active-bubble);backdrop-filter:blur(4px);border-radius:9px;padding:5px 9px}
+html[data-banner-season] .context-chips span{background:var(--active-bubble);backdrop-filter:blur(4px);border-color:transparent}
+html[data-banner-season] .hero-actions .header-pill{background:var(--active-bubble);backdrop-filter:blur(4px);border-color:transparent}
+html[data-banner-season] .observer-name{color:var(--active-header-accent)}
+html[data-banner-season] .tab.active{background:var(--active-header-accent);color:var(--active-header-accent-text)}
+/* The search card's banner-following decorative top band */
+html[data-banner-season] .filters{border-top:4px solid transparent;position:relative}
+html[data-banner-season] .filters::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;border-radius:17px 17px 0 0;background:var(--active-band)}
+
+/* ===== Sunrise/Moonrise control (M5) =====
+   Fixed at the bottom of the viewport on every view, in bubble
+   styling, with a divided non-interactive "Background" label. Shown
+   only in a populated banner state (src/seasonal-theme.js owns the
+   hidden state); z-index sits below the toast so a notification is
+   never covered. */
+.bg-toggle{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:15;display:flex;align-items:stretch;gap:2px;background:var(--active-bubble);backdrop-filter:blur(4px);border:1px solid var(--border-strong);border-radius:999px;padding:4px;box-shadow:var(--shadow)}
+.bg-toggle[hidden]{display:none}
+.bg-seg{border:0;background:transparent;color:var(--text-2);border-radius:999px;padding:8px 14px;font:600 12.5px 'DM Sans',sans-serif;cursor:pointer;min-height:32px}
+.bg-seg.active{background:var(--active-header-accent);color:var(--active-header-accent-text)}
+.bg-toggle-label{display:flex;align-items:center;padding:0 12px 0 10px;margin-left:2px;border-left:1px solid var(--border-strong);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* ===== Season/weather panel restyle (M6) =====
+   In place only: the six-season calendar and the candidate's season
+   colours are unchanged, and the forecast strip keeps its hour +
+   temperature content. Over the banner the panel keeps the untinted
+   treatment the plan pins to it. */
+html[data-banner-season] .season-card{backdrop-filter:blur(4px)}
+html[data-banner-season] .weather-card{border-color:var(--border)}
+.season-track .season-seg.current{box-shadow:0 1px 5px rgba(24,48,63,.18)}
+.weather-hours .weather-hour{border:1px solid rgba(51,71,90,.14)}
+html[data-theme="dark"] .weather-hours .weather-hour{border-color:rgba(219,231,238,.16)}

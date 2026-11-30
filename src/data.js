@@ -1,9 +1,12 @@
 /* Twin Cities Unobserved Species Search — data layer
  * Public iNaturalist API only. Pure pool logic is exported for deterministic tests.
  */
+import { buildUserProfile, buildProfileRegistry, PROFILES_KEY, createBlankInstallation, createBlankSessionState, createSessionState, configDefinesInstallation } from './profiles.js';
+import { createFeatureRegistry } from './features.js';
+import { LAYOUT_KEY, buildDefaultLayout, validateLayout } from './layout.js';
+export { LAYOUT_KEY };
+
 export const API = 'https://api.inaturalist.org/v1';
-export const USER_ID = 9701310;
-export const USERNAME = 'ahoppe2025';
 export const MIN_AREA_OBSERVATIONS = 3;
 export const RECENT_FINDS_START = '2026-11-21';
 export const CACHE_KEY = 'tcus-data-v1';
@@ -12,12 +15,42 @@ const CHECKPOINT_VERSION = 2;
 
 // A checkpoint is only reused when it was written for exactly this
 // configuration: same observer, same counties (names and place IDs, in
-// order), and the same sync parameters. Anything else discards it.
-function checkpointFingerprint(config) {
+// order), and the same sync parameters. Anything else discards it. The
+// observer component is the User Profile's numeric iNaturalist ID,
+// supplied by the caller (see the user identity section below), so the
+// fingerprint format - and therefore the validity of checkpoints written
+// before Stage 1 - is unchanged for the existing installation.
+export function checkpointFingerprint(config, userId) {
   const counties = config.area.counties.map(c => `${c.county}, ${c.state}:${c.place_id}`).join('|');
-  return [CHECKPOINT_VERSION, USER_ID, MIN_AREA_OBSERVATIONS, RECENT_FINDS_START, counties].join('::');
+  return [CHECKPOINT_VERSION, userId, MIN_AREA_OBSERVATIONS, RECENT_FINDS_START, counties].join('::');
 }
 export const CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
+export { PROFILES_KEY };
+
+// --- User identity (Stage 1) ---------------------------------------------
+// The observer's identity is not a module-level constant any more. It is
+// resolved from the User Profile built from data/config.json (see
+// src/profiles.js) and configured here before any user-specific request
+// is made. refreshData({ config }) configures it automatically from the
+// config it already receives; the app and the tests may also call
+// configureUserProfile directly. The configured ID is the single source
+// for every user-specific API request (global observed set, in-area
+// observed set, recent personal finds) and for the checkpoint
+// fingerprint, and the refactor introduces no additional API requests.
+let userProfile = null;
+export function configureUserProfile(config) {
+  userProfile = buildUserProfile(config);
+  return userProfile;
+}
+export function getUserProfile() {
+  return userProfile;
+}
+function activeUserId() {
+  if (!userProfile) {
+    throw new Error('User profile is not configured: pass the loaded config to refreshData, or call configureUserProfile(config) first.');
+  }
+  return userProfile.inaturalistUserId;
+}
 
 const LEAF_MINER_FAMILIES = new Set(['Agromyzidae','Gracillariidae','Nepticulidae','Tischeriidae']);
 const LEAF_MINER_GENERA = new Set(['Fenusa','Heterarthrus']);
@@ -371,6 +404,20 @@ async function mapLimit(items, limit, fn) {
   return out;
 }
 
+// --- Geographic data identity: multi-profile switching DEFERRED ------------
+// (Stage 2A corrections.) Every cache and checkpoint operation in this
+// module is bound to the existing installation's keys - CACHE_KEY and
+// CHECKPOINT_KEY, the Twin Cities Home Base identity the Home Base
+// geographic profile records. The profile layer defines per-profile key
+// identities (geographicDataKeys in src/profiles.js) and a session-level
+// profile switch (switchGeographicProfile), but those are NOT wired into
+// the read/write/refresh operations here: exactly one geographic profile
+// is operational in this stage, and changing a session's active profile
+// would not redirect any data operation. Wiring per-profile identities
+// through sync and checkpointing is deferred to the stage that adds a
+// second operational profile, because it must not disturb this
+// installation's checkpoint fingerprint or resume behavior. Nothing in
+// this module should be read as making profile switching operational.
 function openCacheDB() {
   return new Promise((resolve, reject) => {
     if (!('indexedDB' in globalThis)) return reject(new Error('IndexedDB unavailable'));
@@ -441,6 +488,189 @@ async function clearCheckpoint() {
   } catch { /* ignore */ }
 }
 
+// --- Profile registry migration (Stage 1) --------------------------------
+// Non-destructive, idempotent metadata migration. It registers the User
+// Profile and the Twin Cities Home Base Geographic Profile under
+// PROFILES_KEY in the existing IndexedDB 'cache' store (same localStorage
+// fallback pattern as the data cache). It never deletes, moves, or
+// overwrites the data cache (CACHE_KEY), the sync checkpoint
+// (CHECKPOINT_KEY), the targets list, or any localStorage preference, and
+// the IndexedDB schema version is unchanged, so every existing record
+// stays exactly where and how it was. Running it again after a successful
+// run changes nothing: the stored registry is compared against the
+// registry built from the current config and left untouched when they
+// match. If a stored registry has drifted (older migration version,
+// edited config), it is rewritten in place under the same key with its
+// original createdAt preserved; the data cache is never part of the
+// migration. Recovery: if the registry record is lost or corrupt, the
+// next startup simply registers it again from data/config.json; no other
+// data depends on it in Stage 1.
+function stableStringify(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
+}
+async function readProfileRecord() {
+  try {
+    const db = await openCacheDB();
+    return await new Promise((resolve, reject) => {
+      const req = db.transaction('cache','readonly').objectStore('cache').get(PROFILES_KEY);
+      req.onsuccess = () => resolve(req.result || null); req.onerror = () => reject(req.error);
+    });
+  } catch {
+    try { return JSON.parse(localStorage.getItem(PROFILES_KEY) || 'null'); } catch { return null; }
+  }
+}
+async function writeProfileRecord(record) {
+  try {
+    const db = await openCacheDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('cache','readwrite'); tx.objectStore('cache').put(record, PROFILES_KEY);
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    });
+    return true;
+  } catch (e) {
+    try { localStorage.setItem(PROFILES_KEY, JSON.stringify(record)); return true; }
+    catch { console.warn('Profile registry could not be saved', e); return false; }
+  }
+}
+export async function readProfileRegistry() {
+  return readProfileRecord();
+}
+export async function migrateProfiles(config) {
+  const desired = buildProfileRegistry(config);
+  const existing = await readProfileRecord();
+  if (!existing) {
+    const now = new Date().toISOString();
+    const record = { ...desired, createdAt: now, updatedAt: now };
+    const persisted = await writeProfileRecord(record);
+    return { registry: record, created: true, changed: true, persisted };
+  }
+  const { createdAt, updatedAt, ...existingCore } = existing;
+  if (stableStringify(existingCore) === stableStringify(desired)) {
+    return { registry: existing, created: false, changed: false, persisted: true };
+  }
+  const record = { ...desired, createdAt: createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
+  const persisted = await writeProfileRecord(record);
+  return { registry: record, created: false, changed: true, persisted };
+}
+
+// --- Generic record access (Stage 2A) --------------------------------------
+// The Stage 2A records (homepage layout, Find a Species ranking cache)
+// live in the same IndexedDB 'cache' store under their own keys, with the
+// same localStorage fallback as the profile registry. These helpers are
+// key-generic versions of the profile record pattern; the existing
+// profile/data/checkpoint functions above are untouched.
+async function readRecord(key) {
+  try {
+    const db = await openCacheDB();
+    return await new Promise((resolve, reject) => {
+      const req = db.transaction('cache','readonly').objectStore('cache').get(key);
+      req.onsuccess = () => resolve(req.result || null); req.onerror = () => reject(req.error);
+    });
+  } catch {
+    try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
+  }
+}
+async function writeRecord(key, value) {
+  try {
+    const db = await openCacheDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('cache','readwrite'); tx.objectStore('cache').put(value, key);
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    });
+    return true;
+  } catch (e) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch { console.warn('Record could not be saved', key, e); return false; }
+  }
+}
+
+// --- Homepage layout persistence (Stage 2A) ----------------------------------
+// The layout is user-owned data under its own key (LAYOUT_KEY), fully
+// independent of the geographic data cache, checkpoint, targets, and the
+// profile registry: ensuring or saving a layout never reads or writes
+// any of those records. First run writes the default layout, which
+// represents the current Twin Cities homepage exactly. A stored layout
+// is validated against the feature registry on every read; an invalid
+// stored layout falls back to the default in memory (the stored record
+// is left alone rather than silently overwritten).
+export async function readLayoutConfig(registry = createFeatureRegistry()) {
+  const stored = await readRecord(LAYOUT_KEY);
+  if (!stored) return null;
+  try { return validateLayout(stored, registry); }
+  catch { return buildDefaultLayout(registry); }
+}
+export async function ensureLayoutConfig(registry = createFeatureRegistry()) {
+  const existing = await readRecord(LAYOUT_KEY);
+  if (existing) {
+    try { return { layout: validateLayout(existing, registry), created: false, persisted: true }; }
+    catch { return { layout: buildDefaultLayout(registry), created: false, persisted: false }; }
+  }
+  const layout = buildDefaultLayout(registry);
+  const persisted = await writeRecord(LAYOUT_KEY, layout);
+  return { layout, created: true, persisted };
+}
+export async function saveLayoutConfig(layout, registry = createFeatureRegistry()) {
+  const validated = validateLayout(layout, registry);
+  const persisted = await writeRecord(LAYOUT_KEY, validated);
+  return { layout: validated, persisted };
+}
+
+// --- Find a Species ranking cache persistence (Stage 2A) ----------------------
+// One cache record per (geographic profile, user) pair, under a key
+// minted by the feature module. Freshness (six hours, same Chicago day)
+// is the feature module's rule (isRankingCacheFresh); this layer only
+// stores and returns the record. A failed weather or ranking refresh
+// never deletes the stored record: callers keep using it with its age
+// disclosed.
+export async function readFindCache(key) {
+  if (!key) return null;
+  return readRecord(key);
+}
+export async function writeFindCache(key, cache) {
+  if (!key) return false;
+  return writeRecord(key, cache);
+}
+
+// --- Installation initialization (Stage 2A) -----------------------------------
+// The single entry point that decides which installation pathway an app
+// start takes:
+//   - Existing installation: the config defines a user and an area, so
+//     the Stage 1 profile migration runs exactly as before and the
+//     session starts on the Home Base. Existing identity, targets,
+//     preferences, caches, and checkpoints are preserved by that
+//     migration's non-destructive design; nothing here re-onboards an
+//     existing user.
+//   - New installation: the config defines neither a usable user nor an
+//     area, so the app initializes BLANK - no user profile, no
+//     geographic profile, nothing written to storage, and a session that
+//     flags onboarding as required. No assumed user or area is silently
+//     created; the onboarding data model (createBlankInstallation) is
+//     what a later stage's interface will complete.
+export async function initializeInstallation(config) {
+  if (configDefinesInstallation(config)) {
+    const migration = await migrateProfiles(config);
+    return {
+      state: 'existing',
+      blank: false,
+      registry: migration.registry,
+      migration,
+      session: createSessionState(migration.registry),
+      installation: migration.registry
+    };
+  }
+  const installation = createBlankInstallation();
+  return {
+    state: 'blank',
+    blank: true,
+    registry: null,
+    migration: null,
+    session: createBlankSessionState(),
+    installation
+  };
+}
+
 // Tags a failure with the synchronization stage that produced it, so the
 // interface can report which stage failed instead of a generic message.
 async function stage(label, fn) {
@@ -478,6 +708,11 @@ export function refreshData(args = {}) {
 }
 
 async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } = {}, sharedState = { checkpointSaved: false }) {
+  // The User Profile is resolved from this run's configuration, and its
+  // numeric ID drives every user-specific request below and the
+  // checkpoint fingerprint.
+  const profile = configureUserProfile(config);
+  const userId = profile.inaturalistUserId;
   const counties = config.area.counties.map(c => ({ ...c, key: `${c.county}, ${c.state}` }));
   // Checkpointing: each phase's results are saved to IndexedDB as soon as the
   // phase (or county, for the per-county phases) completes. If the sync fails
@@ -486,7 +721,7 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
   // cleared only after the complete dataset has been written to the main
   // cache, and ignored once it is older than CACHE_MAX_AGE or was written
   // for a different configuration (see checkpointFingerprint).
-  const fingerprint = checkpointFingerprint(config);
+  const fingerprint = checkpointFingerprint(config, userId);
   let checkpoint = await readCheckpoint();
   if (!checkpoint || checkpoint.fingerprint !== fingerprint) checkpoint = { fingerprint };
   else sharedState.checkpointSaved = true; // a valid stored checkpoint was read and accepted
@@ -505,7 +740,7 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
   });
   if (!checkpoint.globalObserved) {
     checkpoint.globalObserved = await stage('Global observer exclusion', () => allPages('observations/species_counts', {
-      user_id: USER_ID, rank: 'species'
+      user_id: userId, rank: 'species'
     }, { signal, onProgress, label: 'Global observer exclusion' }));
     await saveCheckpoint();
   }
@@ -513,7 +748,7 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
   const globalObservedIds = new Set(globalObserved.map(x => Number(x.taxon?.id)).filter(Boolean));
   if (!checkpoint.userArea) {
     checkpoint.userArea = await stage('Observer in-area species', () => allPages('observations/species_counts', {
-      user_id: USER_ID, place_id: counties.map(c => c.place_id).join(','), rank: 'species'
+      user_id: userId, place_id: counties.map(c => c.place_id).join(','), rank: 'species'
     }, { signal, onProgress, label: 'Observer in-area species' }));
     await saveCheckpoint();
   }
@@ -578,7 +813,7 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
   });
 
   if (!checkpoint.recentFinds) {
-    checkpoint.recentFinds = await stage('Recent personal finds', () => fetchRecentFinds(signal, onProgress));
+    checkpoint.recentFinds = await stage('Recent personal finds', () => fetchRecentFinds(userId, signal, onProgress));
     await saveCheckpoint();
   }
   const recentFinds = checkpoint.recentFinds;
@@ -604,9 +839,9 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
   return data;
 }
 
-async function fetchRecentFinds(signal, onProgress) {
+async function fetchRecentFinds(userId, signal, onProgress) {
   const observations = await allPages('observations', {
-    user_id: USER_ID, d1: RECENT_FINDS_START, rank: 'species', order_by: 'observed_on', order: 'desc'
+    user_id: userId, d1: RECENT_FINDS_START, rank: 'species', order_by: 'observed_on', order: 'desc'
   }, { signal, onProgress, label: 'Recent personal finds' });
   const firstByTaxon = new Map();
   for (const obs of observations) {
@@ -615,7 +850,7 @@ async function fetchRecentFinds(signal, onProgress) {
     if (!firstByTaxon.has(id)) firstByTaxon.set(id, obs);
   }
   const finds = await mapLimit([...firstByTaxon.values()], 3, async obs => {
-    const first = await apiGet('observations', { user_id: USER_ID, taxon_id: obs.taxon.id, order_by: 'observed_on', order: 'asc', per_page: 1 }, signal);
+    const first = await apiGet('observations', { user_id: userId, taxon_id: obs.taxon.id, order_by: 'observed_on', order: 'asc', per_page: 1 }, signal);
     const earliest = first.results?.[0] || obs;
     if (earliest.observed_on < RECENT_FINDS_START) return null;
     return { taxon: obs.taxon, firstObserved: earliest.observed_on, county: earliest.place?.name || obs.place?.name || 'County unavailable', observationUrl: `https://www.inaturalist.org/observations/${earliest.id}`, observationId: earliest.id };

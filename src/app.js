@@ -1,13 +1,26 @@
-import { refreshData, readCache, currentMonthName, applyAreaMode, passesSearch, poolDiagnostics, parseMouChecklistHtml, CACHE_MAX_AGE } from './data.js';
+import { refreshData, readCache, currentMonthName, applyAreaMode, passesSearch, poolDiagnostics, parseMouChecklistHtml, CACHE_MAX_AGE, initializeInstallation, ensureLayoutConfig, readFindCache, writeFindCache } from './data.js';
+import { isFeatureEnabled } from './layout.js';
+import { shellEntries, applyShellEntries, resolveOpen, tabViewVisibility, existingViewIds } from './shell.js';
+import { createFeatureRegistry, buildFeatureContext, missingDependencies } from './features.js';
+import { ONBOARDING_STEPS, weatherContextForProfile } from './profiles.js';
+import { createSeasonalTheme } from './seasonal-theme.js';
+import { buildModeLists, buildExploratoryAlternative, buildSupportingEvidence, evaluateCandidate, fetchWeather, rankingCacheKey, isRankingCacheFresh, buildRankingCache, selectSpotlightIndex, advanceSpotlight, habitatDirective, siteEvidence, fieldTechnique } from './find-a-species.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
-let config, colors, mou, mouStatusMap = {}, data = null, page = 1, activeTab = 'unobserved', toastTimer;
+let config, colors, mou, mouStatusMap = {}, data = null, page = 1, activeFeatureId = 'unobserved-species', toastTimer;
 const PAGE_SIZE = 20;
 const targetsKey = 'tcus-targets-v1';
 let targets = new Set(JSON.parse(localStorage.getItem(targetsKey) || '[]'));
 let lastSyncError = '';
 let syncInFlight = false;
+let sessionState = null;
+let profileRegistry = null;
+let layoutConfig = null;
+let featureRegistry = null;
+let installationBlank = false;
+let blankInstallation = null;
+let seasonalTheme = null;
 let zoomers = [];
 
 const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -82,11 +95,11 @@ function speciesRow(s, opts={}){
 }
 function selectedSpecies(){
   if(!data)return [];
-  const view=activeTab==='targets'?applyAreaMode(data.pool,$('#county-select').value):applyAreaMode(data.pool,$('#county-select').value);
-  const query=activeTab==='targets'?$('#target-search').value:$('#search').value;
+  const view=applyAreaMode(data.pool,$('#county-select').value);
+  const query=activeFeatureId==='saved-targets'?$('#target-search').value:$('#search').value;
   const category=$('#category-select').value, establishment=$('#establishment-select').value, rarity=$('#rarity-select').value, month=$('#month-filter').checked;
   let list=view.filter(s=>passesSearch(s,query));
-  if(activeTab==='targets')list=list.filter(s=>targets.has(s.id));
+  if(activeFeatureId==='saved-targets')list=list.filter(s=>targets.has(s.id));
   if(category!=='all')list=list.filter(s=>s.category===category);
   if(establishment==='native')list=list.filter(s=>String(s.establishment||'').toLowerCase()==='native');
   if(establishment==='introduced')list=list.filter(s=>s.introduced);
@@ -99,8 +112,8 @@ function renderList(){
   if(!data)return;
   const list=selectedSpecies();const total=list.length;const pages=Math.max(1,Math.ceil(total/PAGE_SIZE));page=Math.min(page,pages);
   const start=(page-1)*PAGE_SIZE;$('#result-count').textContent=`${total.toLocaleString()} species${total!==1?'':' '} · page ${page} of ${pages}`;
-  $('#list-title').textContent=activeTab==='targets'?'Saved targets':'Unobserved species';
-  $('#species-list').innerHTML=total?list.slice(start,start+PAGE_SIZE).map(s=>speciesRow(s)).join(''):`<div class="empty-state"><h3>${activeTab==='targets'?'No saved targets yet':'No species match these filters'}</h3><p>${activeTab==='targets'?'Star species in the Unobserved list to save them here.':'Try widening the area or clearing a filter.'}</p></div>`;
+  $('#list-title').textContent=activeFeatureId==='saved-targets'?'Saved targets':'Unobserved species';
+  $('#species-list').innerHTML=total?list.slice(start,start+PAGE_SIZE).map(s=>speciesRow(s)).join(''):`<div class="empty-state"><h3>${activeFeatureId==='saved-targets'?'No saved targets yet':'No species match these filters'}</h3><p>${activeFeatureId==='saved-targets'?'Star species in the Unobserved list to save them here.':'Try widening the area or clearing a filter.'}</p></div>`;
   $('#pagination').innerHTML=pages>1?`<button data-page="prev" ${page===1?'disabled':''} aria-label="Previous page">‹ Prev</button>${paginationItems(page,pages).map(n=>n==='…'?'<span class="page-ellipsis" aria-hidden="true">…</span>':`<button data-page="${n}" class="${page===n?'active':''}">${n}</button>`).join('')}<button data-page="next" ${page===pages?'disabled':''} aria-label="Next page">Next ›</button>`:'';
   updateHeader();
 }
@@ -108,7 +121,7 @@ function renderRecent(){const list=data?.recentFinds||[];$('#recent-list').inner
 function renderTargets(){const saved=selectedSpecies();$('#targets-list').innerHTML=saved.length?saved.map(s=>speciesRow(s)).join(''):'<div class="empty-state"><h3>No targets saved</h3><p>Return to Unobserved and star species you want to look for.</p></div>'}
 function renderCountyKey(){const groups={};for(const c of data?.counties||[]){const k=c.region; (groups[k] ||= []).push(c)}const order=['core metro','inner ring','outer','wisconsin'];$('#county-key').innerHTML=order.map(k=>groups[k]?`<div class="key-group"><h4>${safe(k)}</h4><div class="key-items">${groups[k].map(c=>{const key=`${c.county}, ${c.state}`,x=countyColor(key);return `<div class="key-item"><span class="key-swatch" style="background:${x.hex}"></span><span><span class="key-name">${safe(c.county)}, ${c.state}</span><br><span class="key-colour">${safe(x.color_name)}</span></span><span class="key-colour">${x.hex}</span></div>`}).join('')}</div></div>`:'').join('')}
 let currentView='#list-view';
-function updatePanel(){const show=currentView==='#list-view'&&activeTab==='unobserved';$('#hero-panel')?.classList.toggle('hidden',!show);$('.hero-top')?.classList.toggle('panel-hidden',!show);$('#display-options')?.classList.toggle('hidden',currentView==='#map-view')}
+function updatePanel(){const show=currentView==='#list-view'&&activeFeatureId==='unobserved-species';$('#hero-panel')?.classList.toggle('hidden',!show);$('.hero-top')?.classList.toggle('panel-hidden',!show);$('#display-options')?.classList.toggle('hidden',currentView==='#map-view')}
 function snapZoom(v){v=Number(v);if(!Number.isFinite(v))return 100;return Math.min(300,Math.max(25,Math.round(v/25)*25))}
 function initDisplayControls(){
   const toggle=$('#theme-toggle'), zoomSel=$('#zoom-select');
@@ -117,7 +130,6 @@ function initDisplayControls(){
   toggle?.addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;try{localStorage.setItem('tcus-theme',next)}catch(e){}applyThemeLabel()});
   if(zoomSel){let saved=100;try{saved=snapZoom(localStorage.getItem('tcus-zoom')||100)}catch(e){}zoomSel.value=String(saved);document.body.style.zoom=String(saved/100);zoomSel.addEventListener('change',()=>{const v=snapZoom(zoomSel.value);zoomSel.value=String(v);document.body.style.zoom=String(v/100);try{localStorage.setItem('tcus-zoom',String(v))}catch(e){}})}
 }
-function showTab(tab){activeTab=tab;page=1;$$('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));$('#list-view').classList.toggle('hidden',!['unobserved','targets'].includes(tab));$('#recent-view').classList.toggle('hidden',tab!=='recent');$('#targets-view').classList.toggle('hidden',tab!=='targets');updatePanel();if(tab==='targets')renderTargets();else if(tab==='recent')renderRecent();else renderList()}
 function showPage(view){currentView=view;$$('.view').forEach(x=>x.classList.add('hidden'));$(view).classList.remove('hidden');updatePanel()}
 async function openDetail(id){const s=data.pool.find(x=>x.id===Number(id));if(!s)return;const countyRows=Object.entries(s.countyCounts||{}).sort((a,b)=>b[1]-a[1]);const conservation=(s.conservationStatuses||[]).map(x=>`${x.status_name||x.status||'Status'} (${x.authority?.name||x.authority_name||'Authority'})`).join('; ')||'No conservation status listed by iNaturalist.';const recent=s.lastObservedAt&&(Date.now()-new Date(`${s.lastObservedAt}T23:59:59Z`).getTime())<=45*86400000;
   $('#detail-content').innerHTML=`<div class="detail-hero"><img class="detail-photo" src="${safe(s.photo||'images/county-pills-on-blue.png')}" alt="" onerror="this.src='images/county-pills-on-blue.png'"><div><div class="detail-title">${safe(s.commonName)}</div><div class="detail-scientific">${safe(s.scientificName)}</div><div class="species-meta">${s.mouStatus?`<span class="pill rarity-pill">MOU · ${safe(s.mouStatus)}</span>`:''}</div></div></div>
@@ -128,9 +140,330 @@ async function openDetail(id){const s=data.pool.find(x=>x.id===Number(id));if(!s
   $('#detail-dialog').showModal();
   if(!s.lastObservedAt){const dateNode=$('#detail-content [data-last-observed]');if(dateNode)dateNode.textContent='Looking up the most recent Research Grade or Needs ID observation…';try{const params=new URLSearchParams({taxon_id:String(s.id),place_id:data.counties.map(c=>c.place_id).join(','),quality_grade:'research,needs_id',order_by:'observed_on',order:'desc',per_page:'1'});const res=await fetch(`https://api.inaturalist.org/v1/observations?${params}`);if(!res.ok)throw new Error('API lookup failed');const json=await res.json();const obs=json.results?.[0];if(obs){s.lastObservedAt=obs.observed_on;s.lastObservationId=obs.id;if(dateNode)dateNode.textContent=`Last observed in the area: ${dateLabel(obs.observed_on)}`;}else if(dateNode)dateNode.textContent='No Research Grade or Needs ID observation found.';}catch{if(dateNode)dateNode.textContent='Could not retrieve an older observation date right now.'}}
 }
-function toggleStar(id){id=Number(id);if(targets.has(id))targets.delete(id);else targets.add(id);localStorage.setItem(targetsKey,JSON.stringify([...targets]));renderList();if(activeTab==='targets')renderTargets();notify(targets.has(id)?'Added to targets':'Removed from targets')}
-function renderData(){if(!data)return;const categoryValues=['Birds','Leaf miners','Gall formers','Other insects','Arachnids','Vascular plants','Nonvascular plants','Lichens','Other fungi','Mammals','Reptiles','Amphibians','Fish','Miscellaneous'];$('#category-select').innerHTML='<option value="all">All categories</option>'+categoryValues.map(x=>`<option>${x}</option>`).join('');$('#county-select').innerHTML='<option value="all">All 35 counties</option>'+data.counties.map(c=>`<option value="${safe(c.county+', '+c.state)}">${safe(c.county)}, ${c.state}</option>`).join('');renderCountyKey();renderList();renderRecent();renderTargets()}
-async function sync(force=false){if(syncInFlight)return;syncInFlight=true;let cached=null;try{cached=await readCache();if(!force&&cached?.data&&Date.now()-cached.savedAt<CACHE_MAX_AGE){lastSyncError='';data=cached.data;renderData();return}syncState(false,true);lastSyncError='';$('#sync-meta').textContent='Refreshing from iNaturalist…';data=await refreshData({config,mouStatuses:mouStatusMap,onProgress:p=>{$('#sync-meta').textContent=`${p.label}: ${p.loaded.toLocaleString()}${p.total?` / ${p.total.toLocaleString()}`:''}`}});renderData();const d=poolDiagnostics(data);if(data.persisted===false){lastSyncError=data.checkpointSaved===false?'Sync completed, but the new data could not be saved on this device, and the checkpoint could not be saved either; recovery after closing or reloading is not guaranteed.':'Sync completed, but the new data could not be saved on this device; it is shown now but will not persist, and the checkpoint was kept.';notify(`Sync complete · ${d.poolSize.toLocaleString()} species · Warning: not saved locally`)}else{lastSyncError='';notify(`Sync complete · ${d.poolSize.toLocaleString()} species`)}}catch(e){console.error(e);const stageText=e?.stage?` during ${e.stage}`:'';lastSyncError=e?.checkpointSaved===false?`Sync failed${stageText}: ${e?.message||e} · Warning: progress could not be saved on this device, so recovery after closing or reloading is not guaranteed.`:`Sync failed${stageText}: ${e?.message||e} · Progress so far is saved; Sync now resumes.`;if(cached?.data){data=cached.data;renderData();notify(`Sync failed${stageText} · Showing saved data; details in the status line`)}else{notify(`Sync failed${stageText} · See the status line for details`)}}finally{syncInFlight=false;lastSynced()}}
+function toggleStar(id){id=Number(id);if(targets.has(id))targets.delete(id);else targets.add(id);localStorage.setItem(targetsKey,JSON.stringify([...targets]));renderList();if(activeFeatureId==='saved-targets')renderTargets();if(currentView==='#find-view')renderFind();notify(targets.has(id)?'Added to targets':'Removed from targets')}
+
+// === Operative homepage shell (Stage 2A, final correction) ================
+// The feature registry and the saved homepage layout GOVERN this shell
+// through the generic mechanism in src/shell.js. There is no per-feature
+// mapping or branch anywhere in the shell: entry-point elements carry
+// the generic attribute data-feature-entry="<feature id>", each feature
+// declares its label and owned views in its registry entryPoint, and
+// the shell discovers, orders, shows/hides, and opens entry points from
+// the registry + layout + live context alone. Registering a feature,
+// enabling it in the layout, and supplying its markup (an entry element
+// plus the views its entryPoint names) is sufficient for it to join the
+// homepage - the shell never changes. A feature that declares a surface
+// but no entryPoint has no view implementation and gets no entry point:
+// the shell does not invent views. Nor is declaring views enough: the
+// shell verifies every declared view against the page (the elements
+// tagged data-feature-view) and hides/refuses any feature whose views
+// are not all present ('missing-view-implementation'), so no visible
+// entry point can lead to an empty or nonexistent view.
+//
+// Two hook maps live here, in the composition root, NOT in the shell:
+// they are how individual features supply behavior beyond the generic
+// open (a pill feature that must compute before it renders; a tab
+// feature's render on activation). Each feature's own wiring registers
+// its hook (see init); the shell mechanism never reads these maps, and
+// a feature without a hook simply gets the generic behavior - show its
+// declared view.
+const featureOpeners = new Map();    // pill features: open behavior beyond showing the view
+const featureActivators = new Map(); // tab features: render on activation
+
+// The feature context for the current installation state, built through
+// the registry's defined interface. On a blank installation the registry
+// and session are null, so every context-dependent feature reports its
+// dependencies missing.
+function currentFeatureContext(){
+  return buildFeatureContext({
+    registry: profileRegistry,
+    session: sessionState,
+    providers: {
+      speciesPool: data?.pool ?? null,
+      userTargets: targets,
+      weatherContext: activeWeatherContext()
+    }
+  });
+}
+
+function currentShellEntries(){
+  return shellEntries(layoutConfig, featureRegistry, currentFeatureContext());
+}
+
+// Render the shell's entry points from the operative plan: entry points
+// shown and re-sequenced into saved layout order only for enabled
+// features whose dependencies are met and that carry a view - and, once
+// data exists, the active tab moved to the first presented tab feature
+// when its own feature is no longer available.
+function applyHomepagePlan(){
+  if (!layoutConfig || !featureRegistry) return;
+  const entries = currentShellEntries();
+  const summary = applyShellEntries(document, entries);
+  if (data) {
+    // A tab is usable only when the shell actually presented it: in
+    // the plan, runnable, and not blocked by the missing-view
+    // safeguard (a declared view absent from the page).
+    const blocked = new Set(Object.keys(summary.missingViews));
+    const usable = e => e.surface === 'tab' && e.presentable && e.runnable && !blocked.has(e.featureId);
+    const active = entries.find(e => e.featureId === activeFeatureId);
+    if (!active || !usable(active)) {
+      const first = entries.find(usable);
+      if (first && first.featureId !== activeFeatureId) activateTabFeature(first.featureId);
+    }
+  }
+}
+
+// Activate a tab feature through the generic mechanism: exactly its
+// declared views are shown among the shell-managed tab views, its entry
+// point is marked active, and its registered activation hook renders it.
+function activateTabFeature(featureId){
+  const entries = currentShellEntries();
+  const res = resolveOpen(entries, featureId, existingViewIds(document));
+  if (!res.ok || res.surface !== 'tab') return false;
+  activeFeatureId = featureId;
+  page = 1;
+  const vis = tabViewVisibility(entries, featureId);
+  for (const id of vis.hide) document.getElementById(id)?.classList.add('hidden');
+  for (const id of vis.show) document.getElementById(id)?.classList.remove('hidden');
+  const byId = new Map(entries.map(e => [e.featureId, e]));
+  $$('[data-feature-entry]').forEach(el => {
+    const entry = byId.get(el.getAttribute('data-feature-entry'));
+    if (entry?.surface === 'tab') el.classList.toggle('active', entry.featureId === featureId);
+  });
+  updatePanel();
+  featureActivators.get(featureId)?.();
+  return true;
+}
+
+// Open any feature entry point through the generic mechanism. Refused
+// opens (disabled, gated, or view-less features) change nothing and say
+// why. A pill feature with a registered opener runs it; any other pill
+// feature simply shows its declared view.
+function openFeature(featureId){
+  const entries = currentShellEntries();
+  const res = resolveOpen(entries, featureId, existingViewIds(document));
+  if (!res.ok) {
+    if (res.reason === 'dependencies-missing') notify(`That view is unavailable until this is ready: ${res.missing.join(', ')}.`);
+    if (res.reason === 'missing-view-implementation') notify(`That view is unavailable: its page section is missing (${res.missingViews.join(', ')}).`);
+    return false;
+  }
+  if (res.surface === 'tab') return activateTabFeature(featureId);
+  const opener = featureOpeners.get(featureId);
+  if (opener) { opener(); return true; }
+  showPage(`#${res.views[0]}`);
+  return true;
+}
+
+// === Blank installation state (Stage 2A corrections) =======================
+// When no valid user identity and geographic profile are configured, the
+// application presents this deliberate blank state INSTEAD of the Twin
+// Cities homepage: the configured installation's chrome (hero with the
+// observer's name and counts, the St. Paul season/weather panel, tabs,
+// views, display options, footer) is hidden, no iNaturalist sync is
+// started (sync() itself refuses), no weather is fetched, and the cached
+// Twin Cities dataset is not even read. What remains is the onboarding
+// entry point below, built from the installation's ONBOARDING_STEPS
+// model. Nothing is written to storage in this state, and no other
+// browser data is touched, so a configured installation can be
+// initialized later exactly as before.
+const ONBOARDING_STEP_LABELS = {
+  'user-identity': 'Connect the observer\'s iNaturalist identity (username and numeric user ID)',
+  'home-base': 'Define the home search area (the counties that make up the geographic profile)'
+};
+function renderBlankState(){
+  document.title = 'Unobserved Species Search - setup';
+  for (const selector of ['.hero', '.tabs', '#display-options', 'footer']) {
+    const el = $(selector);
+    if (el) el.style.display = 'none';
+  }
+  $$('.view').forEach(v => v.classList.add('hidden'));
+  const steps = blankInstallation?.onboarding?.steps || ONBOARDING_STEPS;
+  const list = $('#blank-steps');
+  if (list) list.innerHTML = steps.map((step, i) => `<li><strong>Step ${i + 1}:</strong> ${safe(ONBOARDING_STEP_LABELS[step] || step)}</li>`).join('');
+  const view = $('#blank-view');
+  if (view) view.classList.remove('hidden');
+  $('#blank-begin')?.addEventListener('click', () => notify('Setup arrives in a later stage. Nothing was changed and no data was sent anywhere.'));
+}
+
+// === Find a species (Stage 2A feature module) ==============================
+// The feature's logic lives in src/find-a-species.js; this section is only
+// its presentation and wiring. Rankings are computed from the synced pool
+// (no per-candidate requests), cached per (geographic profile, user) for
+// about six hours and never across a Chicago day boundary, and recomputed
+// on demand after a fresh sync. The "Your target" flag is re-attached from
+// the live targets set at render time, so starring a species updates the
+// indicator without recomputing (or influencing) any ranking.
+let findMode = 'day';
+let findResult = null;
+let findStale = false;
+let findIndex = { day: null, night: null };
+let findNotice = '';
+// The active geographic profile's weather context, read from the
+// profile itself (Stage 2A corrections): the Twin Cities Home Base
+// profile carries the St. Paul coordinates and America/Chicago timezone
+// it has always used, as its own declared data. A profile that declares
+// no complete coordinates + timezone yields null here - its weather
+// dependency is then unmet and weather-dependent features are gated off
+// (see applyHomepagePlan and openFind), never silently served St. Paul.
+function activeWeatherContext(){ return weatherContextForProfile(activeGeoProfile()); }
+function activeGeoProfile(){ return profileRegistry?.geographicProfiles?.find(p => p.id === sessionState?.activeGeographicProfileId) || null; }
+
+// Find a Species may run only when the feature is enabled in the saved
+// layout and the current context satisfies every declared dependency.
+function findGate(){
+  if (!featureRegistry) return { ok: false, missing: ['session'] };
+  if (layoutConfig && !isFeatureEnabled(layoutConfig, 'find-a-species')) return { ok: false, missing: [], disabled: true };
+  const feature = featureRegistry.get('find-a-species');
+  const missing = feature ? missingDependencies(feature, currentFeatureContext()) : ['session'];
+  return { ok: missing.length === 0, missing };
+}
+
+async function computeFind(force = false){
+  if (!data?.pool?.length || !profileRegistry || !sessionState) { findResult = null; return null; }
+  const userId = profileRegistry.userProfile.inaturalistUserId;
+  const geoId = sessionState.activeGeographicProfileId;
+  const key = rankingCacheKey({ userId, geographicProfileId: geoId });
+  if (!force && !findStale) {
+    try { const stored = await readFindCache(key); if (stored && isRankingCacheFresh(stored)) { findResult = stored; return stored; } } catch (e) { console.warn('Find cache read failed', e); }
+  }
+  findStale = false;
+  let weather = null;
+  const weatherContext = activeWeatherContext();
+  if (weatherContext) {
+    try { weather = await fetchWeather(weatherContext); }
+    catch (e) { console.warn('Find a species: weather unavailable; rankings rest on observation history alone', e); }
+  }
+  const geo = activeGeoProfile();
+  const singleCounty = (geo?.countyCount ?? data.counties?.length ?? 0) <= 1;
+  const lists = buildModeLists(data.pool, { targets, weather, singleCounty });
+  const excluded = new Set([...lists.day, ...lists.night].map(e => e.species.id));
+  const alternative = {
+    day: buildExploratoryAlternative(data.pool, { excludedIds: excluded, weather, mode: 'day' }),
+    night: buildExploratoryAlternative(data.pool, { excludedIds: excluded, weather, mode: 'night' })
+  };
+  findResult = buildRankingCache({ userId, geographicProfileId: geoId, lists, weather, alternative });
+  findIndex = { day: null, night: null };
+  try { await writeFindCache(key, findResult); } catch (e) { console.warn('Find cache write failed', e); }
+  return findResult;
+}
+
+async function openFind(){
+  showPage('#find-view');
+  const gate = findGate();
+  if (!gate.ok) {
+    $('#find-content').innerHTML = gate.disabled
+      ? '<div class="empty-state"><h3>Find a species is turned off</h3><p>This feature is disabled in the saved homepage layout.</p></div>'
+      : `<div class="empty-state"><h3>Find a species cannot run yet</h3><p>Required context is unavailable: ${safe(gate.missing.join(', '))}. ${gate.missing.includes('weather') ? 'The active geographic profile declares no weather location (coordinates and timezone), so no weather check can be made for it. ' : ''}No recommendation is computed against an incomplete context.</p></div>`;
+    return;
+  }
+  if (!data?.pool?.length) {
+    $('#find-content').innerHTML = '<div class="empty-state"><h3>No synced pool yet</h3><p>Sync now first: Find a species ranks the synced unobserved pool and makes no requests of its own beyond the weather check.</p></div>';
+    return;
+  }
+  $('#find-content').innerHTML = '<div class="empty-state"><div class="loader"></div><h3>Preparing recommendations</h3><p>Ranking by observation history and checking today\'s conditions.</p></div>';
+  await computeFind(false);
+  renderFind();
+}
+
+function findSpotlight(list){
+  if (!list?.length) return { entry: null, index: -1 };
+  let index = findIndex[findMode];
+  if (index == null || index < 0 || index >= list.length) index = selectSpotlightIndex(list);
+  if (index < 0) index = 0; // every candidate weather-invalidated: show the top one with its verdict stated
+  return { entry: list[index], index };
+}
+
+function renderFind(){
+  const el = $('#find-content');
+  if (!el) return;
+  if (!findResult) { el.innerHTML = '<div class="empty-state"><h3>Recommendations unavailable</h3><p>Sync the pool, then reopen Find a species.</p></div>'; return; }
+  const lists = findResult.lists || {};
+  const list = (lists[findMode] || []).map(e => ({ ...e, isTarget: targets.has(e.species.id) }));
+  const weather = findResult.weather;
+  const { entry: spot, index: spotIndex } = findSpotlight(list);
+  const modeButtons = `<div class="find-modes" role="group" aria-label="Search mode">
+    <button class="tab ${findMode === 'day' ? 'active' : ''}" data-find-mode="day">Daytime searching</button>
+    <button class="tab ${findMode === 'night' ? 'active' : ''}" data-find-mode="night">Nighttime searching</button>
+  </div>
+  <p class="muted find-mode-note">${findMode === 'day' ? 'Daytime searching is the default. Night mode ranks species that can genuinely be searched after dark.' : 'Night mode is a functional search mode, separate from the Light/Dark appearance setting.'} Rankings computed ${safe(new Date(findResult.computedAt).toLocaleString('en-US'))} · cached for about six hours, never into a new day.</p>`;
+  if (!spot) {
+    el.innerHTML = `${modeButtons}<div class="empty-state"><h3>No ${findMode === 'night' ? 'nighttime' : 'daytime'} candidates</h3><p>No eligible pool species fits this search mode right now.</p></div>${findWeatherHtml(weather)}`;
+    return;
+  }
+  const s = spot.species;
+  const pills = spot.taxonomy;
+  const taxPills = [pills.class && `Class · ${pills.class}`, pills.order && `Order · ${pills.order}`, pills.family && `Family · ${pills.family}`].filter(Boolean).map(p => `<span class="pill tax-pill">${safe(p)}</span>`).join('');
+  const targetPill = spot.isTarget ? '<span class="pill target-pill">Your target</span>' : '';
+  const ev = spot.evaluation || evaluateCandidate(spot, weather, { mode: findMode });
+  const topRanked = list[0];
+  const advancedNote = (spotIndex > 0 && topRanked?.evaluation?.status === 'invalidated')
+    ? `<div class="find-note"><strong>Advanced past the top-ranked candidate.</strong> ${safe(topRanked.species.commonName)} ranks first on observation history, but today's conditions invalidate that search: ${safe((topRanked.evaluation.reasons || [])[0] || topRanked.evaluation.headline)}</div>` : '';
+  const exhausted = findNotice === 'exhausted' ? '<div class="find-note">The ranked list is exhausted: no further candidate in this mode is free of a weather invalidation. The full ranked list is shown below.</div>' : '';
+  const county = spot.county;
+  const countyLine = county ? `<p><strong>Most promising county:</strong> ${safe(county.county)} <span class="muted">(${county.monthCount} Research Grade obs. this month across all years · ${county.recentCount} in the past 30 days · ${county.totalCount} all-time)</span></p>` : '';
+  const latest = s.lastObservedAt
+    ? `<p><strong>Latest in-area observation:</strong> ${dateLabel(s.lastObservedAt)}${s.lastObservationId ? ` · <a class="detail-link" href="https://www.inaturalist.org/observations/${s.lastObservationId}" target="_blank" rel="noopener">iNaturalist observation ↗</a>` : ''}</p>`
+    : '<p><strong>Latest in-area observation:</strong> none in the most recent 45-day scan in the synced data. Older in-area records exist in the county counts; no outside-area record is substituted.</p>';
+  const site = siteEvidence(s, county?.county);
+  const siteLine = `<p><strong>Where to look:</strong> ${safe(habitatDirective(s, { ecosystemTags: config?.ecosystem_tags || {}, countyEntry: (config?.area?.counties || []).find(c => `${c.county}, ${c.state}` === county?.county) || null }))}</p><p class="muted">${safe(site.note)}</p>`;
+  const technique = fieldTechnique(s, findMode);
+  const techniqueLine = `<p><strong>Field technique:</strong> ${safe(technique.technique)}${technique.equipment.length ? ` · Equipment: ${safe(technique.equipment.join(', '))}` : ''}</p><p class="muted">${safe(technique.permits)}</p>`;
+  const verdictClass = ev.status === 'invalidated' ? 'verdict-bad' : ev.status === 'weakened' ? 'verdict-warn' : ev.status === 'favorable' ? 'verdict-good' : 'verdict-ok';
+  const canAdvance = (ev.status === 'invalidated' || ev.status === 'weakened');
+  const alternatives = list.filter((_, i) => i !== spotIndex).map(e => {
+    const es = e.species;
+    const evv = e.evaluation || {};
+    return `<article class="species-row">
+      <img class="species-photo" src="${safe(es.photo || '') || 'images/county-pills-on-blue.png'}" alt="" loading="lazy" onerror="this.src='images/county-pills-on-blue.png'">
+      <div class="row-main"><button class="species-name plain-name" data-detail="${es.id}">${safe(es.commonName)}</button><div class="species-scientific">${safe(es.scientificName)}</div>
+      <div class="species-meta"><span class="pill tax-pill">Class · ${safe(e.taxonomy?.class || '')}</span>${e.isTarget ? '<span class="pill target-pill">Your target</span>' : ''}<span class="pill count-pill">${safe(e.county?.county || '')}</span><span class="pill verdict-chip ${evv.status || 'ok'}">${safe(evv.status || 'ok')}</span></div>
+      <div class="muted find-factors">Breadth ${e.factors.breadth} · Recent (30d) ${e.factors.recent} · This month all years ${e.factors.strength}</div></div>
+    </article>`;
+  }).join('');
+  const evidence = buildSupportingEvidence(spot, { weather, dataRefreshedAt: data?.refreshedAt || null, mode: findMode });
+  const evidenceHtml = `<details class="card find-evidence"><summary>Supporting evidence</summary>
+    ${evidence.factors.map(f => `<p><strong>${safe(f.label)}:</strong> ${f.value} <span class="muted">${safe(f.detail)}</span></p>`).join('')}
+    <p>${safe(evidence.latestNote)}</p>
+    <h4>Weather and seasonal reasoning</h4>${(evidence.weatherReasoning.length ? evidence.weatherReasoning : ['No weather check was applied.']).map(r => `<p>${safe(r)}</p>`).join('')}
+    <h4>Habitat and ecological reasoning</h4><p>${safe(evidence.habitatReasoning)}</p>
+    <h4>Evidence kinds</h4><p><strong>Positive:</strong> ${safe(evidence.evidenceKinds.positive)}</p><p><strong>Negative survey evidence:</strong> ${safe(evidence.evidenceKinds.negativeSurvey)}</p>${evidence.evidenceKinds.unavailable ? `<p><strong>Unavailable:</strong> ${safe(evidence.evidenceKinds.unavailable)}</p>` : ''}
+    <h4>Sources</h4>${evidence.sources.map(src => `<p>${safe(src.name)} - ${safe(src.detail)}${src.url ? ` <a class="detail-link" href="${safe(src.url)}" target="_blank" rel="noopener">↗</a>` : ''}</p>`).join('')}
+    <h4>Data limitations</h4>${evidence.limitations.map(l => `<p>${safe(l)}</p>`).join('')}
+  </details>`;
+  const alt = findResult.alternative?.[findMode];
+  const altHtml = alt ? `<article class="card find-alt"><h3>${safe(alt.label)}</h3>
+    <div class="row-main"><button class="species-name plain-name" data-detail="${alt.species.id}">${safe(alt.species.commonName)}</button><div class="species-scientific">${safe(alt.species.scientificName)}</div></div>
+    ${targets.has(alt.species.id) ? '<span class="pill target-pill">Your target</span>' : ''}
+    <p><strong>Most promising county:</strong> ${safe(alt.county?.county || '')}</p>
+    <p>${safe(alt.reasoning)}</p><p class="muted"><strong>Missing evidence:</strong> ${safe(alt.missingEvidence)}</p>
+    <p class="muted">This alternative is exploratory. It is not part of the Method A ranking and is not presented as more likely than the primary recommendation.</p></article>` : '';
+  el.innerHTML = `${modeButtons}${advancedNote}${exhausted}
+  <article class="card find-spotlight">
+    <img class="detail-photo" src="${safe(s.photo || '') || 'images/county-pills-on-blue.png'}" alt="" onerror="this.src='images/county-pills-on-blue.png'">
+    <div class="species-meta find-tax">${taxPills}${targetPill}</div>
+    <div class="detail-title">${safe(s.commonName)}</div><div class="detail-scientific">${safe(s.scientificName)}</div>
+    <div class="muted find-factors">Current-month county breadth ${spot.factors.breadth} · Recent activity (30 days) ${spot.factors.recent} · Historical current-month strength ${spot.factors.strength}</div>
+    ${countyLine}${latest}${siteLine}
+    <div class="find-verdict ${verdictClass}"><strong>${safe(ev.headline)}</strong>${(ev.reasons || []).map(r => `<p>${safe(r)}</p>`).join('')}</div>
+    ${techniqueLine}
+    ${canAdvance ? '<button class="header-pill" data-find-advance>Find a more likely species</button>' : ''}
+  </article>
+  ${alternatives ? `<h3 class="find-alts-title">Also ranked in this mode</h3><div class="species-list">${alternatives}</div>` : ''}
+  ${evidenceHtml}${altHtml}${findWeatherHtml(weather)}`;
+}
+
+function findWeatherHtml(weather){
+  if (!weather) return '<details class="card find-weather"><summary>Weather - unavailable</summary><p>Weather data could not be loaded, so no weather check was applied. Cached rankings and usable data are preserved; conditions on the day are unchecked, not favourable. Source: Open-Meteo.</p></details>';
+  const c = weather.current, t = weather.today, p = weather.past14, m = weather.moon;
+  return `<details class="card find-weather"><summary>Weather - ${c.tempF != null ? `${Math.round(c.tempF)}°F now` : 'current conditions'} · ${safe(weather.source)} · updated ${safe(new Date(weather.fetchedAt).toLocaleString('en-US'))}</summary>
+    <p>Today: high ${t.highF != null ? Math.round(t.highF) : '-'}°F · low ${t.lowF != null ? Math.round(t.lowF) : '-'}°F · precipitation ${t.precipMm ?? '-'} mm (${t.precipProbability ?? '-'}% chance) · wind up to ${t.windMaxMph != null ? Math.round(t.windMaxMph) : '-'} mph · sunrise ${safe(t.sunrise ? new Date(t.sunrise).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '-')} · sunset ${safe(t.sunset ? new Date(t.sunset).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '-')}</p>
+    <p>Past 14 days: ${p.precipTotalMm.toFixed(1)} mm precipitation (${p.precipLast3DaysMm.toFixed(1)} mm in the last 3 days) · dry spell ${p.drySpellDays} days · temperature trend ${p.tempTrendF != null ? `${p.tempTrendF >= 0 ? '+' : ''}${p.tempTrendF.toFixed(1)}°F` : 'unknown'}${p.coldSnap ? ' · cold snap in the last 3 days' : ''}${p.lingeringCold ? ' · lingering cold (no sustained warmth)' : ''}</p>
+    <p>Night: moon ${safe(m.name)}, about ${Math.round(m.illumination * 100)}% illuminated (approximate)${weather.hoursSinceSunset != null ? ` · ${weather.hoursSinceSunset.toFixed(1)} hours since sunset` : ''}. ${safe(m.timesNote || '')} Cloud cover now ${c.cloudCover ?? '-'}% · humidity ${c.humidity ?? '-'}%.</p>
+    <p class="muted">Source: <a class="detail-link" href="${safe(weather.sourceUrl)}" target="_blank" rel="noopener">Open-Meteo ↗</a> · ${safe(weather.timezone)} · fetched ${safe(weather.fetchedAt)}</p></details>`;
+}
+function renderData(){if(!data)return;const categoryValues=['Birds','Leaf miners','Gall formers','Other insects','Arachnids','Vascular plants','Nonvascular plants','Lichens','Other fungi','Mammals','Reptiles','Amphibians','Fish','Miscellaneous'];$('#category-select').innerHTML='<option value="all">All categories</option>'+categoryValues.map(x=>`<option>${x}</option>`).join('');$('#county-select').innerHTML='<option value="all">All 35 counties</option>'+data.counties.map(c=>`<option value="${safe(c.county+', '+c.state)}">${safe(c.county)}, ${c.state}</option>`).join('');renderCountyKey();renderList();renderRecent();renderTargets();applyHomepagePlan()}
+async function sync(force=false){if(installationBlank)return; // a blank installation never syncs: its configuration is incomplete by definition
+  if(syncInFlight)return;syncInFlight=true;let cached=null;try{cached=await readCache();if(!force&&cached?.data&&Date.now()-cached.savedAt<CACHE_MAX_AGE){lastSyncError='';data=cached.data;renderData();return}syncState(false,true);lastSyncError='';$('#sync-meta').textContent='Refreshing from iNaturalist…';data=await refreshData({config,mouStatuses:mouStatusMap,onProgress:p=>{$('#sync-meta').textContent=`${p.label}: ${p.loaded.toLocaleString()}${p.total?` / ${p.total.toLocaleString()}`:''}`}});renderData();findStale=true;const d=poolDiagnostics(data);if(data.persisted===false){lastSyncError=data.checkpointSaved===false?'Sync completed, but the new data could not be saved on this device, and the checkpoint could not be saved either; recovery after closing or reloading is not guaranteed.':'Sync completed, but the new data could not be saved on this device; it is shown now but will not persist, and the checkpoint was kept.';notify(`Sync complete · ${d.poolSize.toLocaleString()} species · Warning: not saved locally`)}else{lastSyncError='';notify(`Sync complete · ${d.poolSize.toLocaleString()} species`)}}catch(e){console.error(e);const stageText=e?.stage?` during ${e.stage}`:'';lastSyncError=e?.checkpointSaved===false?`Sync failed${stageText}: ${e?.message||e} · Warning: progress could not be saved on this device, so recovery after closing or reloading is not guaranteed.`:`Sync failed${stageText}: ${e?.message||e} · Progress so far is saved; Sync now resumes.`;if(cached?.data){data=cached.data;renderData();notify(`Sync failed${stageText} · Showing saved data; details in the status line`)}else{notify(`Sync failed${stageText} · See the status line for details`)}}finally{syncInFlight=false;lastSynced()}}
 
 function seasonRingSvg(info){
   const { y } = info.today;
@@ -161,21 +494,30 @@ function renderSeason(){
   $('#season-track').innerHTML = ECO_SEASONS.map(s => `<span class="season-seg${s.name === info.season.name ? ' current' : ''}${nextIsNear && s.name === info.next.name ? ' next' : ''}" style="--seg:${s.color}">${s.name}${nextIsNear && s.name === info.next.name ? ' · next' : ''}</span>`).join('');
 }
 async function loadWeather(){
+  if (installationBlank) return; // no configured area, so no weather location exists to show
+  // The hero weather reads the ACTIVE geographic profile's weather
+  // context (coordinates + timezone declared on the profile). For the
+  // Twin Cities Home Base that is St. Paul / America/Chicago, exactly as
+  // before; a profile without a complete context gets no weather panel
+  // rather than another profile's weather.
+  const ctx = activeWeatherContext();
+  if (!ctx) { seasonalTheme?.setSunTimes(null); const el = $('#wx-now'); if (el) el.textContent = 'Weather unavailable for this area'; return; }
   try{
-    const url = 'https://api.open-meteo.com/v1/forecast?latitude=44.9537&longitude=-93.09&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,wind_speed_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FChicago&forecast_days=1';
-    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    const params = new URLSearchParams({ latitude: String(ctx.latitude), longitude: String(ctx.longitude), current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m', hourly: 'temperature_2m', daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,wind_speed_10m_max', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', timezone: ctx.timezone, forecast_days: '1' });
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal: AbortSignal.timeout(10000) });
     if (!res.ok) throw new Error('weather unavailable');
     const w = await res.json(), c = w.current, d = w.daily;
-    const fmtTime = iso => new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'}).format(new Date(iso));
+    const fmtTime = iso => new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',timeZone:ctx.timezone}).format(new Date(iso));
     $('#wx-now').textContent = `${Math.round(c.temperature_2m)}°F · ${weatherText(c.weather_code)}`;
     $('#wx-feels').textContent = `Feels like ${Math.round(c.apparent_temperature)}°F`;
     $('#wx-hilo').textContent = `High ${Math.round(d.temperature_2m_max[0])}° · Low ${Math.round(d.temperature_2m_min[0])}°`;
     $('#wx-precip').textContent = `Precipitation ${d.precipitation_probability_max?.[0] ?? 0}% chance`;
     $('#wx-wind').textContent = `Wind ${Math.round(c.wind_speed_10m)} mph now · ${Math.round(d.wind_speed_10m_max[0])} mph max`;
     $('#wx-sun').textContent = `Sunrise ${fmtTime(d.sunrise[0])} · Sunset ${fmtTime(d.sunset[0])}`;
+    seasonalTheme?.setSunTimes({ sunrise: d.sunrise[0], sunset: d.sunset[0] });
     const hoursEl = $('#wx-hours');
     if (hoursEl) { const times = w.hourly?.time || [], temps = w.hourly?.temperature_2m || []; hoursEl.innerHTML = times.map((t, i) => ({ h: Number(t.slice(11, 13)), temp: temps[i] })).filter(x => x.temp != null && x.h % 4 === 0).map(x => `<span class="weather-hour">${x.h === 0 ? '12 AM' : x.h < 12 ? `${x.h} AM` : x.h === 12 ? '12 PM' : `${x.h - 12} PM`} · ${Math.round(x.temp)}°</span>`).join(''); }
-  }catch{ const el = $('#wx-now'); if (el) el.textContent = 'Weather unavailable right now'; }
+  }catch{ seasonalTheme?.setSunTimes(null); const el = $('#wx-now'); if (el) el.textContent = 'Weather unavailable right now'; }
 }
 
 // Map viewer: clamp requested scale before calculating cursor-relative pan offsets.
@@ -183,11 +525,61 @@ function initMaps(){zoomers=[];$$('[data-map]').forEach(el=>{const img=el.queryS
 
 function initEasterEgg(){const egg=document.getElementById('easter-egg'),showMark=document.getElementById('egg-show'),hideMark=document.getElementById('egg-hide');if(!egg||!showMark||!hideMark||!('IntersectionObserver' in window))return;const latch=new IntersectionObserver(entries=>{for(const entry of entries){if(!entry.isIntersecting)continue;if(entry.target===showMark)egg.classList.remove('hidden');else if(entry.target===hideMark)egg.classList.add('hidden')}},{threshold:0});latch.observe(showMark);latch.observe(hideMark)}
 async function init(){try{[config,colors,mou]=await Promise.all([fetch('data/config.json').then(r=>r.json()),fetch('data/county_colors.json').then(r=>r.json()),fetch('data/mou-status.json').then(r=>r.json())]);mouStatusMap={...mou.by_common_name};try{const mr=await fetch('https://moumn.org/mourc/checklist.php',{signal:AbortSignal.timeout(10000)});if(mr.ok){const html=await mr.text();const parsed=parseMouChecklistHtml(html);if(Object.keys(parsed).length>=800){mouStatusMap={...mouStatusMap,...parsed};console.info(`Loaded ${Object.keys(parsed).length/2|0} MOU checklist species statuses`)}else console.warn('MOU checklist parser returned an incomplete set; using bundled status fallback')}}catch(e){console.warn('Could not retrieve live MOU checklist; using bundled status fallback',e)}}catch(e){console.error(e);notify('Configuration files could not be loaded');return}
-  $('#sync-button').addEventListener('click',()=>sync(true));$('#info-button').addEventListener('click',()=>showPage('#info-view'));$('#map-button').addEventListener('click',()=>showPage('#map-view'));$$('[data-back]').forEach(b=>b.addEventListener('click',()=>showPage('#list-view')));
-  $$('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+  // Stage 1 profile foundation, Stage 2A initialization pathway: an
+  // existing installation runs the non-destructive profile migration and
+  // starts on its Home Base; a configuration that defines no user and no
+  // area initializes blank and presents the deliberate blank state
+  // (renderBlankState) instead of this homepage - no sync, no weather,
+  // no configured identity shown. The Twin Cities config defines an
+  // existing installation. A failure here must never block the existing
+  // experience.
+  try {
+    featureRegistry = createFeatureRegistry();
+    const initResult = await initializeInstallation(config);
+    sessionState = initResult.session;
+    profileRegistry = initResult.registry;
+    if (initResult.blank) {
+      installationBlank = true;
+      blankInstallation = initResult.installation;
+    } else {
+      const layoutResult = await ensureLayoutConfig(featureRegistry);
+      layoutConfig = layoutResult.layout;
+    }
+  } catch (e) { console.warn('Profile registration skipped', e); }
+  if (installationBlank) { renderBlankState(); return; }
+  $('#sync-button').addEventListener('click',()=>sync(true));$$('[data-back]').forEach(b=>b.addEventListener('click',()=>showPage('#list-view')));
+  // Feature hooks, registered by each feature's own wiring: Find a
+  // species computes before it renders, and each tab feature renders on
+  // activation. Features without a hook get the shell's generic open.
+  featureOpeners.set('find-a-species', openFind);
+  featureActivators.set('unobserved-species', renderList);
+  featureActivators.set('recently-observed', renderRecent);
+  featureActivators.set('saved-targets', renderTargets);
+  // One generic binding for every shell entry point, discovered through
+  // the data-feature-entry attribute - no per-feature listeners.
+  $$('[data-feature-entry]').forEach(b=>b.addEventListener('click',()=>openFeature(b.getAttribute('data-feature-entry'))));
+  $('#find-content').addEventListener('click',e=>{
+    const modeBtn = e.target.closest('[data-find-mode]');
+    if (modeBtn) { findMode = modeBtn.dataset.findMode; findNotice = ''; renderFind(); return; }
+    if (e.target.closest('[data-find-advance]')) {
+      const list = findResult?.lists?.[findMode] || [];
+      const { index } = findSpotlight(list);
+      const next = advanceSpotlight(list, index);
+      if (next < 0) { findNotice = 'exhausted'; } else { findIndex[findMode] = next; findNotice = ''; }
+      renderFind();
+    }
+  });
   ['#search','#county-select','#category-select','#establishment-select','#rarity-select','#sort-select','#month-filter'].forEach(s=>$(s).addEventListener('input',()=>{page=1;renderList()}));$('#target-search').addEventListener('input',renderTargets);$('#clear-filters').addEventListener('click',()=>{$('#search').value='';$('#county-select').value='all';$('#category-select').value='all';$('#establishment-select').value='all';$('#rarity-select').value='all';$('#sort-select').value='count';$('#month-filter').checked=false;page=1;renderList()});
   document.addEventListener('click',e=>{const detail=e.target.closest('[data-detail]');if(detail)openDetail(detail.dataset.detail);const star=e.target.closest('[data-star]');if(star)toggleStar(star.dataset.star);const pg=e.target.closest('[data-page]');if(pg&&!pg.disabled){const v=pg.dataset.page;page=v==='prev'?page-1:v==='next'?page+1:Number(v);renderList();window.scrollTo({top:$('#list-view').offsetTop-20,behavior:'smooth'})}});
   $('.dialog-close').addEventListener('click',()=>$('#detail-dialog').close());$('#detail-dialog').addEventListener('click',e=>{if(e.target===$('#detail-dialog'))$('#detail-dialog').close()});
-  initMaps();initEasterEgg();updatePanel();initDisplayControls();renderSeason();loadWeather();const cache=await readCache();if(cache?.data){data=cache.data;renderData();lastSynced()}else{updateHeader()};sync(false);
+  initMaps();initEasterEgg();updatePanel();initDisplayControls();renderSeason();
+  // Seasonal banner presentation (Stage 2A aesthetic integration):
+  // presentation only - it reads the active profile id and the app's
+  // own season value, and loadWeather() hands it the sun times. It is
+  // never created on a blank installation (the init above returned
+  // early), so a blank install gets no artwork, no control, and no
+  // theme storage writes.
+  seasonalTheme = createSeasonalTheme({ getSeasonName: () => ecologicalSeason().season.name, getProfileId: () => sessionState?.activeGeographicProfileId || null });
+  loadWeather();const cache=await readCache();if(cache?.data){data=cache.data;renderData();lastSynced()}else{updateHeader();applyHomepagePlan()};sync(false);
 }
 init();
