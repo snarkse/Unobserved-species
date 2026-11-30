@@ -11,7 +11,19 @@ export const MIN_AREA_OBSERVATIONS = 3;
 export const RECENT_FINDS_START = '2026-11-21';
 export const CACHE_KEY = 'tcus-data-v1';
 export const CHECKPOINT_KEY = 'tcus-checkpoint-v1';
-const CHECKPOINT_VERSION = 2;
+// Version 3 (taxonomic eligibility correction, 2026-11-30): checkpoints
+// written by earlier versions hold rank-filtered species_counts rows.
+// Resuming one into the corrected pipeline would silently mix the two
+// counting semantics, so the bump invalidates them through the
+// fingerprint below: an old checkpoint is discarded and the sync
+// restarts under the corrected semantics.
+// Version 4 (extension of the correction to personal observation
+// history, 2026-11-30): version-3 checkpoints hold a rank-filtered
+// 45-day observation scan and species-only Recent personal finds.
+// Resuming either into the extended pipeline would silently keep the
+// old recency and Recently Observed semantics, so the bump invalidates
+// them the same way.
+const CHECKPOINT_VERSION = 4;
 
 // A checkpoint is only reused when it was written for exactly this
 // configuration: same observer, same counties (names and place IDs, in
@@ -19,7 +31,12 @@ const CHECKPOINT_VERSION = 2;
 // observer component is the User Profile's numeric iNaturalist ID,
 // supplied by the caller (see the user identity section below), so the
 // fingerprint format - and therefore the validity of checkpoints written
-// before Stage 1 - is unchanged for the existing installation.
+// before Stage 1 - is unchanged for the existing installation. The first
+// component is CHECKPOINT_VERSION, bumped to 3 by the taxonomic
+// eligibility correction and to 4 by its extension to personal
+// observation history: checkpoints written under the rank-filtered
+// semantics are intentionally no longer valid (see CHECKPOINT_VERSION
+// above).
 export function checkpointFingerprint(config, userId) {
   const counties = config.area.counties.map(c => `${c.county}, ${c.state}:${c.place_id}`).join('|');
   return [CHECKPOINT_VERSION, userId, MIN_AREA_OBSERVATIONS, RECENT_FINDS_START, counties].join('::');
@@ -119,17 +136,167 @@ function findMouStatus(statuses, taxon) {
   return found?.[1] || null;
 }
 
-export function buildPool({ countyRows, globalObservedIds, monthRows = [], recentRows = [], mouStatuses = {} }) {
+// --- Taxonomic eligibility: species-level aggregation ---------------------
+// (Authoritative correction, approved by Elijah 2026-11-30; see
+// TAXONOMIC-ELIGIBILITY-CORRECTION-SPEC.md in the project record.)
+//
+// The unit of pool eligibility is the parent species, not the rank at
+// which an individual observation was identified. An observation counts
+// toward a species when it was identified directly to that species or to
+// a recognized infraspecies (subspecies, variety, form, subform) whose
+// explicit iNaturalist ancestry contains that species. The same
+// aggregation governs the observer's global exclusion set.
+//
+// Endpoint behaviour this relies on, verified live on 2026-11-30:
+//  - observations/species_counts WITHOUT a rank parameter returns NO
+//    infraspecies rows: observations identified below species level are
+//    rolled up into their species row's count (Fundulus diaphanus: 20 RG
+//    area observations, all identified to ssp. menona, produce a species
+//    row of 20; Nymphalis l-album: 84 subspecies + 2 species observations
+//    produce a species row of 86). With rank=species, the same rows count
+//    only species-identified observations (N. l-album 2; F. diaphanus
+//    absent entirely). County-wide cross-check (Ramsey): no-rank species
+//    rows sum to 129,330 against 129,328 observations identified at
+//    species/subspecies/variety/form rank (the +2 is attributable to
+//    minor infraspecies ranks beyond those four), while rank=species
+//    rows sum to exactly the 127,810 species-identified observations.
+//  - Each observation contributes to at most one species row, and
+//    resolution below maps each row to at most one species, so a summed
+//    species total never counts an observation twice.
+//  - Observations identified above species level appear as their own
+//    rows (genus, subgenus, complex, hybrid, ...) only when the taxon
+//    has no descendant rows in the result set; either way they never
+//    enter a species row, and resolution discards them.
+//  - species_counts taxon objects carry explicit parent_id and
+//    ancestor_ids, so parent relationships come from iNaturalist's own
+//    taxon identifiers - never from name similarity.
+//
+// Resolution is nevertheless explicit rather than a bare rank check: any
+// infraspecies row that ever appears in a response is aggregated to its
+// species parent through ancestor_ids, and a taxon whose species parent
+// cannot be established from the available taxon records fails safe (it
+// contributes nothing) instead of being guessed.
+//
+// Extension to personal observation history (approved by Elijah
+// 2026-11-30): the same resolution governs the two observations-endpoint
+// retrievals - the 45-day area scan and Recent personal finds. Neither
+// sends a rank parameter any more, so observations identified to an
+// infraspecies are retrieved; each one is resolved to its species
+// parent through this same layer (the scan's recency attribution in
+// buildPool, and the grouping in fetchRecentFinds). Endpoint behaviour
+// verified live on 2026-11-30: observation taxon objects carry explicit
+// ancestor_ids, and an observations query with taxon_id=<species>
+// matches observations identified to that species' infraspecies too
+// (ahoppe2025's Papilio polyxenes observations, both identified to ssp.
+// asterius, are returned for taxon_id 58523), so the per-species
+// first-find lookup sees the observer's complete history of the parent
+// species. Recently Observed displays the parent species as the entry's
+// identity and keeps the find observation's actual infraspecies
+// identification alongside it as a qualification (the identifiedAs
+// field); it never relabels an infraspecies observation as a
+// species-rank one.
+export const INFRASPECIES_RANKS = new Set(['subspecies', 'variety', 'form', 'subform']);
+
+function taxonInfoLookup(taxonInfo, id) {
+  if (!taxonInfo) return undefined;
+  if (typeof taxonInfo.get === 'function') return taxonInfo.get(id) ?? taxonInfo.get(String(id));
+  return taxonInfo[id] ?? taxonInfo[String(id)];
+}
+
+// Resolves a taxon to the ID of its species-level parent: its own ID for
+// a species; for a recognized infraspecies, the nearest ancestor with an
+// explicitly recorded species rank; and null for anything else
+// (above-species ranks, hybrids, complexes, and infraspecies whose
+// ancestry cannot be verified from taxonInfo). taxonInfo maps taxon IDs
+// to taxon records ({ rank, ancestor_ids }); buildPool builds it from
+// the fetched rows when the caller does not supply one, and refreshData
+// completes it from the taxa endpoint for any row it cannot resolve
+// locally. Resolution is by taxon identifier only.
+export function resolveSpeciesParentId(taxon, taxonInfo) {
+  if (!taxon) return null;
+  const id = Number(taxon.id);
+  if (!Number.isFinite(id)) return null;
+  if (taxon.rank === 'species') return id;
+  if (!INFRASPECIES_RANKS.has(taxon.rank)) return null;
+  const ancestors = Array.isArray(taxon.ancestor_ids) ? taxon.ancestor_ids : [];
+  for (let i = ancestors.length - 1; i >= 0; i--) {
+    const ancestorId = Number(ancestors[i]);
+    if (ancestorId === id) continue;
+    const ancestor = taxonInfoLookup(taxonInfo, ancestorId);
+    if (!ancestor) continue; // unknown ancestor: keep walking; fail safe below
+    if (ancestor.rank === 'species') return ancestorId;
+    if (!INFRASPECIES_RANKS.has(ancestor.rank)) return null; // chain reaches above-species rank with no species found
+  }
+  return null;
+}
+
+// Builds the taxon-info map (ID -> taxon record) from species_counts row
+// sets: each argument is an array of rows, an array of { rows } county
+// bundles, or a single bundle.
+export function buildTaxonInfo(...rowSets) {
+  const info = new Map();
+  const addTaxon = t => {
+    if (t && Number.isFinite(Number(t.id)) && !info.has(Number(t.id))) info.set(Number(t.id), t);
+  };
+  const addRows = rows => { for (const row of rows || []) addTaxon(row?.taxon); };
+  const visit = set => {
+    if (!set) return;
+    if (Array.isArray(set)) {
+      for (const el of set) {
+        if (el && Array.isArray(el.rows)) addRows(el.rows);
+        else addTaxon(el?.taxon);
+      }
+      return;
+    }
+    if (Array.isArray(set.rows)) addRows(set.rows);
+  };
+  for (const set of rowSets) visit(set);
+  return info;
+}
+
+// The set of species-level IDs a species_counts row set resolves to:
+// species rows contribute themselves, infraspecies rows their parent
+// species, everything else nothing.
+export function resolveObservedSpeciesIds(rows, taxonInfo) {
+  const info = taxonInfo || buildTaxonInfo(rows);
+  const ids = new Set();
+  for (const row of rows || []) {
+    const id = resolveSpeciesParentId(row?.taxon, info);
+    if (id != null) ids.add(id);
+  }
+  return ids;
+}
+
+// The taxon record a pool entry should carry for a resolved species: the
+// species' own record when one is at hand (from the row itself or the
+// info map); a minimal placeholder otherwise. In the refresh flow the
+// placeholder never survives: the taxon-metadata enrichment replaces the
+// record for every pool species from the taxa endpoint.
+function representativeTaxon(speciesId, rowTaxon, taxonInfo) {
+  if (rowTaxon && Number(rowTaxon.id) === speciesId && rowTaxon.rank === 'species') return rowTaxon;
+  const fromInfo = taxonInfoLookup(taxonInfo, speciesId);
+  if (fromInfo && fromInfo.rank === 'species') return fromInfo;
+  if (rowTaxon && Number(rowTaxon.id) === speciesId) return rowTaxon;
+  return { id: speciesId, rank: 'species', name: null, preferred_common_name: null, iconic_taxon_name: null, ancestors: [], establishment_means: null, conservation_statuses: [], default_photo: null };
+}
+
+export function buildPool({ countyRows, globalObservedIds, monthRows = [], recentRows = [], mouStatuses = {}, taxonInfo = null }) {
   const global = globalObservedIds instanceof Set ? globalObservedIds : new Set(globalObservedIds || []);
+  const info = taxonInfo || buildTaxonInfo(countyRows, monthRows);
   const byTaxon = new Map();
   const countyByPlaceId = new Map(countyRows.map(({county}) => [Number(county.place_id), county.key]));
   for (const { county, rows } of countyRows) {
     for (const row of rows) {
       const t = row.taxon;
-      if (!t || t.rank !== 'species') continue;
-      const id = Number(t.id);
-      if (!byTaxon.has(id)) byTaxon.set(id, { id, taxon: t, areaCount: 0, countyCounts: {}, monthCounts: {}, lastObservedAt: null, lastObservationId: null, last30DayCount: 0, last30DayCountyCounts: {} });
-      const item = byTaxon.get(id);
+      if (!t) continue;
+      const speciesId = resolveSpeciesParentId(t, info);
+      if (speciesId == null) continue;
+      if (!byTaxon.has(speciesId)) byTaxon.set(speciesId, { id: speciesId, taxon: representativeTaxon(speciesId, t, info), areaCount: 0, countyCounts: {}, monthCounts: {}, lastObservedAt: null, lastObservationId: null, last30DayCount: 0, last30DayCountyCounts: {} });
+      const item = byTaxon.get(speciesId);
+      if (item.taxon?.rank !== 'species') {
+        const rep = representativeTaxon(speciesId, t, info);
+        if (rep?.rank === 'species') item.taxon = rep;
+      }
       const count = Number(row.count || 0);
       item.areaCount += count;
       item.countyCounts[county.key] = (item.countyCounts[county.key] || 0) + count;
@@ -137,14 +304,23 @@ export function buildPool({ countyRows, globalObservedIds, monthRows = [], recen
   }
   for (const { county, rows } of monthRows) {
     for (const row of rows) {
-      const id = Number(row.taxon?.id);
-      const item = byTaxon.get(id);
-      if (item) item.monthCounts[county.key] = Number(row.count || 0);
+      const speciesId = resolveSpeciesParentId(row.taxon, info);
+      if (speciesId == null) continue;
+      const item = byTaxon.get(speciesId);
+      if (item) item.monthCounts[county.key] = (item.monthCounts[county.key] || 0) + Number(row.count || 0);
     }
   }
   const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0,10);
   for (const obs of recentRows) {
-    const id = Number(obs.taxon?.id);
+    // The 45-day scan carries no rank filter (extension, 2026-11-30), so
+    // an observation identified to an infraspecies is attributed to its
+    // resolved species parent, exactly like a species-count row; an
+    // observation whose taxon resolves to no species (above-species
+    // ranks, unverifiable ancestry) contributes nothing. Each scan row
+    // resolves to at most one parent, so no observation is counted
+    // twice.
+    const id = resolveSpeciesParentId(obs.taxon, info);
+    if (id == null) continue;
     const item = byTaxon.get(id);
     if (!item) continue;
     if (obs.observed_on >= thirtyDaysAgo && obs.quality_grade === 'research') {
@@ -732,7 +908,7 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
   const countyRows = await mapLimit(counties, 3, async county => {
     if (checkpoint.countyRows[county.key]) return { county, rows: checkpoint.countyRows[county.key] };
     const rows = await stage(`${county.county} Research Grade`, () => allPages('observations/species_counts', {
-      place_id: county.place_id, quality_grade: 'research', rank: 'species'
+      place_id: county.place_id, quality_grade: 'research'
     }, { signal, onProgress, label: `${county.county} Research Grade` }));
     checkpoint.countyRows[county.key] = rows;
     await saveCheckpoint();
@@ -740,15 +916,14 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
   });
   if (!checkpoint.globalObserved) {
     checkpoint.globalObserved = await stage('Global observer exclusion', () => allPages('observations/species_counts', {
-      user_id: userId, rank: 'species'
+      user_id: userId
     }, { signal, onProgress, label: 'Global observer exclusion' }));
     await saveCheckpoint();
   }
   const globalObserved = checkpoint.globalObserved;
-  const globalObservedIds = new Set(globalObserved.map(x => Number(x.taxon?.id)).filter(Boolean));
   if (!checkpoint.userArea) {
     checkpoint.userArea = await stage('Observer in-area species', () => allPages('observations/species_counts', {
-      user_id: userId, place_id: counties.map(c => c.place_id).join(','), rank: 'species'
+      user_id: userId, place_id: counties.map(c => c.place_id).join(',')
     }, { signal, onProgress, label: 'Observer in-area species' }));
     await saveCheckpoint();
   }
@@ -760,12 +935,48 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
   const monthRows = await mapLimit(counties, 3, async county => {
     if (checkpoint.monthRows[county.key]) return { county, rows: checkpoint.monthRows[county.key] };
     const rows = await stage(`${county.county} month ${month}`, () => allPages('observations/species_counts', {
-      place_id: county.place_id, quality_grade: 'research', rank: 'species', month
+      place_id: county.place_id, quality_grade: 'research', month
     }, { signal, onProgress, label: `${county.county} month ${month}` }));
     checkpoint.monthRows[county.key] = rows;
     await saveCheckpoint();
     return { county, rows };
   });
+
+  // Taxonomic resolution (correction, 2026-11-30): the species_counts
+  // phases above run WITHOUT a rank parameter, so their species rows
+  // already aggregate observations identified to infraspecies (see the
+  // resolution section above buildPool). The taxon-info map built from
+  // the fetched rows resolves every row to its species parent, for the
+  // pool and for the observer exclusion alike. Rows the map cannot
+  // resolve - in practice none, because the endpoint returns no
+  // infraspecies rows - get one bounded completion pass: their missing
+  // ancestors are fetched from the taxa endpoint and checkpointed, so a
+  // resumed sync does not refetch them. Taxon records are cached only
+  // for this checkpoint's lifetime (per-sync in effect): taxonomy can
+  // change, and a new sync re-derives them from fresh rows.
+  const taxonInfo = buildTaxonInfo(countyRows, monthRows, globalObserved, userArea);
+  const allCountRows = [...countyRows.flatMap(x => x.rows), ...monthRows.flatMap(x => x.rows), ...globalObserved, ...userArea];
+  const unresolvedRows = allCountRows.filter(row => row?.taxon && INFRASPECIES_RANKS.has(row.taxon.rank) && resolveSpeciesParentId(row.taxon, taxonInfo) == null);
+  if (unresolvedRows.length) {
+    if (!checkpoint.taxonInfo) checkpoint.taxonInfo = {};
+    for (const [id, t] of Object.entries(checkpoint.taxonInfo)) taxonInfo.set(Number(id), t);
+    const stillUnresolved = unresolvedRows.filter(row => resolveSpeciesParentId(row.taxon, taxonInfo) == null);
+    const missing = new Set();
+    for (const row of stillUnresolved) {
+      for (const a of row.taxon.ancestor_ids || []) {
+        const aid = Number(a);
+        if (aid !== Number(row.taxon.id) && !taxonInfo.has(aid)) missing.add(aid);
+      }
+    }
+    const missingList = [...missing];
+    for (let i = 0; i < missingList.length; i += 100) {
+      const batch = missingList.slice(i, i + 100);
+      const x = await stage('Taxon resolution', () => apiGet('taxa', { taxon_id: batch.join(','), per_page: 200 }, signal));
+      for (const t of x.results || []) { checkpoint.taxonInfo[Number(t.id)] = t; taxonInfo.set(Number(t.id), t); }
+    }
+    if (missingList.length) await saveCheckpoint();
+  }
+  const globalObservedIds = resolveObservedSpeciesIds(globalObserved, taxonInfo);
 
   const since = new Date(Date.now() - 45 * 86400000).toISOString().slice(0,10);
   const placeIds = counties.map(c => c.place_id).join(',');
@@ -774,8 +985,14 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
   // silently satisfy today's scan.
   if (checkpoint.recentRows && checkpoint.scanSince !== since) delete checkpoint.recentRows;
   if (!checkpoint.recentRows) {
+    // No rank parameter (extension of the taxonomic correction to
+    // personal observation history, 2026-11-30): the scan must retrieve
+    // observations identified to infraspecies so buildPool can
+    // attribute their recency to the parent species. Rows that resolve
+    // to no species are ignored there, so the wider net changes nothing
+    // else about the scan.
     checkpoint.recentRows = await stage('45-day observation scan', () => allPages('observations', {
-      place_id: placeIds, quality_grade: 'research,needs_id', rank: 'species', d1: since,
+      place_id: placeIds, quality_grade: 'research,needs_id', d1: since,
       order_by: 'observed_on', order: 'desc'
     }, { signal, onProgress, label: '45-day observation scan' }));
     checkpoint.scanSince = since;
@@ -783,7 +1000,7 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
   }
   const recentRows = checkpoint.recentRows;
 
-  let pool = buildPool({ countyRows, globalObservedIds, monthRows, recentRows, mouStatuses });
+  let pool = buildPool({ countyRows, globalObservedIds, monthRows, recentRows, mouStatuses, taxonInfo });
 
   // Enrich the final pool with full taxon metadata (ancestry, conservation, establishment, photo).
   // Completed batches are checkpointed too, keyed to this exact pool ID list,
@@ -822,10 +1039,10 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
     pool, recentFinds,
     diagnostics: {
       globalObservedSpecies: globalObservedIds.size,
-      userAreaSpecies: userArea.length,
-      areaResearchGradeSpecies: new Set(countyRows.flatMap(x => x.rows.map(r => r.taxon?.id))).size,
+      userAreaSpecies: resolveObservedSpeciesIds(userArea, taxonInfo).size,
+      areaResearchGradeSpecies: new Set(countyRows.flatMap(x => [...resolveObservedSpeciesIds(x.rows, taxonInfo)])).size,
       poolSize: pool.length,
-      countySpeciesCounts: countyRows.map(x => ({ county: x.county.key, species: x.rows.length })),
+      countySpeciesCounts: countyRows.map(x => ({ county: x.county.key, species: resolveObservedSpeciesIds(x.rows, taxonInfo).size })),
       recent45DayObservationRows: recentRows.length
     }
   };
@@ -840,20 +1057,75 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
 }
 
 async function fetchRecentFinds(userId, signal, onProgress) {
+  // No rank parameter (extension of the taxonomic correction to personal
+  // observation history, 2026-11-30): the observer's finds include
+  // observations identified to an infraspecies, grouped under their
+  // resolved parent species below. There is deliberately no place
+  // filter: a find anywhere counts, matching the Global observer
+  // exclusion it mirrors.
   const observations = await allPages('observations', {
-    user_id: userId, d1: RECENT_FINDS_START, rank: 'species', order_by: 'observed_on', order: 'desc'
+    user_id: userId, d1: RECENT_FINDS_START, order_by: 'observed_on', order: 'desc'
   }, { signal, onProgress, label: 'Recent personal finds' });
-  const firstByTaxon = new Map();
+  // Resolution uses the same layer as pool eligibility. The taxon-info
+  // map is seeded from the retrieved observations themselves; any
+  // ancestor a retrieved infraspecies taxon needs but the set does not
+  // contain is fetched once from the taxa endpoint (batched, bounded by
+  // the retrieved taxa's own ancestry), mirroring the refresh pipeline's
+  // completion pass. A taxon whose species parent still cannot be
+  // established fails safe: it forms no find and is never assigned a
+  // parent by name.
+  const taxonInfo = buildTaxonInfo(observations.map(o => ({ taxon: o.taxon })));
+  const missing = new Set();
   for (const obs of observations) {
-    if (!obs.taxon || obs.taxon.rank !== 'species') continue;
-    const id = Number(obs.taxon.id);
-    if (!firstByTaxon.has(id)) firstByTaxon.set(id, obs);
+    const t = obs.taxon;
+    if (!t || !INFRASPECIES_RANKS.has(t.rank)) continue;
+    if (resolveSpeciesParentId(t, taxonInfo) != null) continue;
+    for (const a of t.ancestor_ids || []) {
+      const aid = Number(a);
+      if (aid !== Number(t.id) && !taxonInfo.has(aid)) missing.add(aid);
+    }
   }
-  const finds = await mapLimit([...firstByTaxon.values()], 3, async obs => {
-    const first = await apiGet('observations', { user_id: userId, taxon_id: obs.taxon.id, order_by: 'observed_on', order: 'asc', per_page: 1 }, signal);
-    const earliest = first.results?.[0] || obs;
+  const missingList = [...missing];
+  for (let i = 0; i < missingList.length; i += 100) {
+    const x = await apiGet('taxa', { taxon_id: missingList.slice(i, i + 100).join(','), per_page: 200 }, signal);
+    for (const t of x.results || []) taxonInfo.set(Number(t.id), t);
+  }
+  // Group the window's observations by resolved parent species, so
+  // several infraspecies of one species produce a single find. The
+  // first observation met per parent is the group's representative,
+  // kept only for the county fallback below; the find itself is dated
+  // by the earliest-observation lookup, so retrieval order does not
+  // affect the result.
+  const groups = new Map();
+  for (const obs of observations) {
+    if (!obs.taxon) continue;
+    const parentId = resolveSpeciesParentId(obs.taxon, taxonInfo);
+    if (parentId == null) continue;
+    if (!groups.has(parentId)) {
+      const taxon = taxonInfoLookup(taxonInfo, parentId);
+      groups.set(parentId, { parentId, taxon: taxon && taxon.rank === 'species' ? taxon : obs.taxon, rep: obs });
+    }
+  }
+  const finds = await mapLimit([...groups.values()], 3, async ({ parentId, taxon, rep }) => {
+    // taxon_id matches the species' infraspecies too (verified live,
+    // see the taxonomic resolution section), so this lookup returns the
+    // observer's earliest observation of the parent species in any of
+    // its forms - the same lookup the species-only version made.
+    const first = await apiGet('observations', { user_id: userId, taxon_id: parentId, order_by: 'observed_on', order: 'asc', per_page: 1 }, signal);
+    const earliest = first.results?.[0] || rep;
     if (earliest.observed_on < RECENT_FINDS_START) return null;
-    return { taxon: obs.taxon, firstObserved: earliest.observed_on, county: earliest.place?.name || obs.place?.name || 'County unavailable', observationUrl: `https://www.inaturalist.org/observations/${earliest.id}`, observationId: earliest.id };
+    // Preserve the find observation's actual identification: when it was
+    // identified to an infraspecies of this species, the entry carries
+    // that taxon as a qualification (identifiedAs). The parent species
+    // stays the entry's identity; the observation is never relabelled
+    // as though it had been uploaded at species rank, and observing one
+    // infraspecies is not presented as documenting the others.
+    let identifiedAs = null;
+    const et = earliest.taxon;
+    if (et && INFRASPECIES_RANKS.has(et.rank) && resolveSpeciesParentId(et, taxonInfo) === parentId) {
+      identifiedAs = { id: Number(et.id), name: et.name || null, preferred_common_name: et.preferred_common_name || null, rank: et.rank };
+    }
+    return { taxon, identifiedAs, firstObserved: earliest.observed_on, county: earliest.place?.name || rep.place?.name || 'County unavailable', observationUrl: `https://www.inaturalist.org/observations/${earliest.id}`, observationId: earliest.id };
   });
   return finds.filter(Boolean).sort((a,b) => b.firstObserved.localeCompare(a.firstObserved));
 }

@@ -138,13 +138,17 @@ export function registerFeature(registry, feature) {
   return registry.register(feature);
 }
 
-// The built-in features, in the established Twin Cities homepage order:
-// the three tabs, then the header pills as they appear on the page -
-// Find a species, Information, Map. (The registry order IS the default
-// homepage order; an earlier Stage 2A draft listed area-map before
-// information, which never matched the header the page actually
-// renders. The order is corrected here so the default layout the shell
-// arranges from is the homepage as it exists.)
+// The built-in features, in the established Twin Cities homepage order.
+// The registry order IS the default homepage order: the shell arranges
+// each container's entry points from it, so this order is what makes
+// the header navigation bar read Home, Map, Find a species, Information
+// (owner-authorized navigation change, 2026-11-30: the four page
+// entries lead, in that exact order, with the Unobserved dashboard
+// renamed "Home"), followed by the two remaining tabs, Recently
+// observed and Targets, in their established relative order. Feature
+// ids, surfaces, dependencies, settings, and view contracts are
+// unchanged by the reorder; only the unobserved-species entry label
+// changed ("Unobserved" -> "Home").
 export function builtinFeatures() {
   return [
     {
@@ -154,7 +158,34 @@ export function builtinFeatures() {
       dependencies: ['user-profile', 'geographic-profile', 'session', 'species-pool'],
       settings: {},
       surface: 'tab',
-      entryPoint: { label: 'Unobserved', views: ['list-view'] }
+      entryPoint: { label: 'Home', views: ['list-view'] }
+    },
+    {
+      id: 'area-map',
+      name: 'Map',
+      description: 'Maps of the active geographic profile\'s area and county colours.',
+      dependencies: ['geographic-profile'],
+      settings: {},
+      surface: 'pill',
+      entryPoint: { label: 'Map', views: ['map-view'] }
+    },
+    {
+      id: 'find-a-species',
+      name: 'Find a species',
+      description: 'Observation-history-led species recommendations for the active geographic profile, with Day and Night modes and weather checks.',
+      dependencies: ['user-profile', 'geographic-profile', 'session', 'species-pool', 'user-targets', 'weather'],
+      settings: { defaultMode: 'day' },
+      surface: 'pill',
+      entryPoint: { label: 'Find a species', views: ['find-view'] }
+    },
+    {
+      id: 'information',
+      name: 'Information',
+      description: 'About the tool, how the pool is calculated, and the county colour key.',
+      dependencies: ['geographic-profile'],
+      settings: {},
+      surface: 'pill',
+      entryPoint: { label: 'Information', views: ['info-view'] }
     },
     {
       id: 'recently-observed',
@@ -176,33 +207,6 @@ export function builtinFeatures() {
       // filtered for targets) together with its own targets section -
       // the established behavior of the existing homepage.
       entryPoint: { label: 'Targets', views: ['list-view', 'targets-view'] }
-    },
-    {
-      id: 'find-a-species',
-      name: 'Find a species',
-      description: 'Observation-history-led species recommendations for the active geographic profile, with Day and Night modes and weather checks.',
-      dependencies: ['user-profile', 'geographic-profile', 'session', 'species-pool', 'user-targets', 'weather'],
-      settings: { defaultMode: 'day' },
-      surface: 'pill',
-      entryPoint: { label: 'Find a species', views: ['find-view'] }
-    },
-    {
-      id: 'information',
-      name: 'Information',
-      description: 'About the tool, how the pool is calculated, and the county colour key.',
-      dependencies: ['geographic-profile'],
-      settings: {},
-      surface: 'pill',
-      entryPoint: { label: 'Information', views: ['info-view'] }
-    },
-    {
-      id: 'area-map',
-      name: 'Map',
-      description: 'Maps of the active geographic profile\'s area and county colours.',
-      dependencies: ['geographic-profile'],
-      settings: {},
-      surface: 'pill',
-      entryPoint: { label: 'Map', views: ['map-view'] }
     }
   ];
 }

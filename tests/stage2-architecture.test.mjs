@@ -132,10 +132,15 @@ test('geographic independence: cache identity is legacy for Home Base and distin
   assert.ok(other.cacheKey.includes('travel-site-test'));
 });
 
-test('Stage 1 preservation: the checkpoint fingerprint formula is byte-identical', async () => {
+test('Stage 1 preservation: the checkpoint fingerprint formula is byte-identical apart from the deliberate version bump', async () => {
   const data = await loadDataModule();
   const counties = config.area.counties.map(c => `${c.county}, ${c.state}:${c.place_id}`).join('|');
-  const expected = [2, 9701310, 3, '2026-11-21', counties].join('::');
+  // Version 4 since the extension of the taxonomic eligibility
+  // correction to personal observation history (2026-11-30; the
+  // correction itself set 3): the bump invalidates rank-filtered
+  // checkpoints on purpose. The remaining components are the Stage 1
+  // formula exactly.
+  const expected = [4, 9701310, 3, '2026-11-21', counties].join('::');
   assert.equal(data.checkpointFingerprint(config, 9701310), expected);
 });
 

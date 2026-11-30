@@ -4,6 +4,8 @@ import { shellEntries, applyShellEntries, resolveOpen, tabViewVisibility, existi
 import { createFeatureRegistry, buildFeatureContext, missingDependencies } from './features.js';
 import { ONBOARDING_STEPS, weatherContextForProfile } from './profiles.js';
 import { createSeasonalTheme } from './seasonal-theme.js';
+import { buildGeoMapModel, geoMapCardHtml, geoMapPlaceholderHtml } from './geo-map.js';
+import { selectForecastPills, formatAnchorTime } from './weather-pills.js';
 import { buildModeLists, buildExploratoryAlternative, buildSupportingEvidence, evaluateCandidate, fetchWeather, rankingCacheKey, isRankingCacheFresh, buildRankingCache, selectSpotlightIndex, advanceSpotlight, habitatDirective, siteEvidence, fieldTechnique } from './find-a-species.js';
 
 const $ = s => document.querySelector(s);
@@ -60,6 +62,9 @@ function ecologicalSeason(now = new Date()){
   return { season: cur.season, next: nxt.season, nextAt: nxt.at, phase, fraction, daysToNext: Math.round((nxt.at - today) / 86400000), today: { y, m, d } };
 }
 function monthDayLabel(ms){ return new Intl.DateTimeFormat('en-US',{month:'long',day:'numeric',timeZone:'UTC'}).format(new Date(ms)); }
+// Abbreviated month-day for the season wheel's centre ("Nov 15"):
+// three-letter month, day number, no ordinal suffix, no year.
+function monthDayShortLabel(ms){ return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(ms)); }
 function weatherText(code){
   const map = {0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Rime fog',51:'Light drizzle',53:'Drizzle',55:'Dense drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Light showers',81:'Showers',82:'Violent showers',85:'Snow showers',86:'Snow showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Thunderstorm with hail'};
   return map[code] || 'Conditions unknown';
@@ -117,11 +122,11 @@ function renderList(){
   $('#pagination').innerHTML=pages>1?`<button data-page="prev" ${page===1?'disabled':''} aria-label="Previous page">‹ Prev</button>${paginationItems(page,pages).map(n=>n==='…'?'<span class="page-ellipsis" aria-hidden="true">…</span>':`<button data-page="${n}" class="${page===n?'active':''}">${n}</button>`).join('')}<button data-page="next" ${page===pages?'disabled':''} aria-label="Next page">Next ›</button>`:'';
   updateHeader();
 }
-function renderRecent(){const list=data?.recentFinds||[];$('#recent-list').innerHTML=list.length?list.map((f,i)=>`<article class="species-row ${i===0?'recent-highlight':''}"><div class="species-photo recent-icon">${i===0?'✦':'•'}</div><div class="row-main"><a class="species-name detail-link" href="${safe(f.observationUrl)}" target="_blank" rel="noopener">${safe(f.taxon.preferred_common_name||f.taxon.name)}</a><div class="species-scientific">${safe(f.taxon.name)}</div><div class="species-meta"><span class="pill recent-pill">First observed ${dateLabel(f.firstObserved)}</span><span class="pill count-pill">${safe(f.county)}</span></div></div><div class="row-right"><a class="detail-link" href="${safe(f.observationUrl)}" target="_blank" rel="noopener">Observation ↗</a></div></article>`).join(''):'<div class="empty-state"><h3>No new finds in this period</h3><p>New species observations by the selected observer will appear here.</p></div>'}
+function renderRecent(){const list=data?.recentFinds||[];$('#recent-list').innerHTML=list.length?list.map((f,i)=>`<article class="species-row ${i===0?'recent-highlight':''}"><div class="species-photo recent-icon">${i===0?'✦':'•'}</div><div class="row-main"><a class="species-name detail-link" href="${safe(f.observationUrl)}" target="_blank" rel="noopener">${safe(f.taxon.preferred_common_name||f.taxon.name)}</a><div class="species-scientific">${safe(f.taxon.name)}</div><div class="species-meta"><span class="pill recent-pill">First observed ${dateLabel(f.firstObserved)}</span><span class="pill count-pill">${safe(f.county)}</span>${f.identifiedAs?`<span class="pill id-pill">Identified as ${safe(f.identifiedAs.preferred_common_name&&f.identifiedAs.name&&f.identifiedAs.preferred_common_name!==f.identifiedAs.name?`${f.identifiedAs.preferred_common_name} (${f.identifiedAs.name})`:(f.identifiedAs.preferred_common_name||f.identifiedAs.name||''))}</span>`:''}</div></div><div class="row-right"><a class="detail-link" href="${safe(f.observationUrl)}" target="_blank" rel="noopener">Observation ↗</a></div></article>`).join(''):'<div class="empty-state"><h3>No new finds in this period</h3><p>New species observations by the selected observer will appear here.</p></div>'}
 function renderTargets(){const saved=selectedSpecies();$('#targets-list').innerHTML=saved.length?saved.map(s=>speciesRow(s)).join(''):'<div class="empty-state"><h3>No targets saved</h3><p>Return to Unobserved and star species you want to look for.</p></div>'}
 function renderCountyKey(){const groups={};for(const c of data?.counties||[]){const k=c.region; (groups[k] ||= []).push(c)}const order=['core metro','inner ring','outer','wisconsin'];$('#county-key').innerHTML=order.map(k=>groups[k]?`<div class="key-group"><h4>${safe(k)}</h4><div class="key-items">${groups[k].map(c=>{const key=`${c.county}, ${c.state}`,x=countyColor(key);return `<div class="key-item"><span class="key-swatch" style="background:${x.hex}"></span><span><span class="key-name">${safe(c.county)}, ${c.state}</span><br><span class="key-colour">${safe(x.color_name)}</span></span><span class="key-colour">${x.hex}</span></div>`}).join('')}</div></div>`:'').join('')}
 let currentView='#list-view';
-function updatePanel(){const show=currentView==='#list-view'&&activeFeatureId==='unobserved-species';$('#hero-panel')?.classList.toggle('hidden',!show);$('.hero-top')?.classList.toggle('panel-hidden',!show);$('#display-options')?.classList.toggle('hidden',currentView==='#map-view')}
+function updatePanel(){const show=currentView==='#list-view'&&activeFeatureId==='unobserved-species';$('#hero-panel')?.classList.toggle('hidden',!show);$('.hero-top')?.classList.toggle('panel-hidden',!show)}
 function snapZoom(v){v=Number(v);if(!Number.isFinite(v))return 100;return Math.min(300,Math.max(25,Math.round(v/25)*25))}
 function initDisplayControls(){
   const toggle=$('#theme-toggle'), zoomSel=$('#zoom-select');
@@ -272,7 +277,7 @@ const ONBOARDING_STEP_LABELS = {
 };
 function renderBlankState(){
   document.title = 'Unobserved Species Search - setup';
-  for (const selector of ['.hero', '.tabs', '#display-options', 'footer']) {
+  for (const selector of ['.hero', '.tabs', '#utility-bar', 'footer']) {
     const el = $(selector);
     if (el) el.style.display = 'none';
   }
@@ -465,6 +470,41 @@ function renderData(){if(!data)return;const categoryValues=['Birds','Leaf miners
 async function sync(force=false){if(installationBlank)return; // a blank installation never syncs: its configuration is incomplete by definition
   if(syncInFlight)return;syncInFlight=true;let cached=null;try{cached=await readCache();if(!force&&cached?.data&&Date.now()-cached.savedAt<CACHE_MAX_AGE){lastSyncError='';data=cached.data;renderData();return}syncState(false,true);lastSyncError='';$('#sync-meta').textContent='Refreshing from iNaturalist…';data=await refreshData({config,mouStatuses:mouStatusMap,onProgress:p=>{$('#sync-meta').textContent=`${p.label}: ${p.loaded.toLocaleString()}${p.total?` / ${p.total.toLocaleString()}`:''}`}});renderData();findStale=true;const d=poolDiagnostics(data);if(data.persisted===false){lastSyncError=data.checkpointSaved===false?'Sync completed, but the new data could not be saved on this device, and the checkpoint could not be saved either; recovery after closing or reloading is not guaranteed.':'Sync completed, but the new data could not be saved on this device; it is shown now but will not persist, and the checkpoint was kept.';notify(`Sync complete · ${d.poolSize.toLocaleString()} species · Warning: not saved locally`)}else{lastSyncError='';notify(`Sync complete · ${d.poolSize.toLocaleString()} species`)}}catch(e){console.error(e);const stageText=e?.stage?` during ${e.stage}`:'';lastSyncError=e?.checkpointSaved===false?`Sync failed${stageText}: ${e?.message||e} · Warning: progress could not be saved on this device, so recovery after closing or reloading is not guaranteed.`:`Sync failed${stageText}: ${e?.message||e} · Progress so far is saved; Sync now resumes.`;if(cached?.data){data=cached.data;renderData();notify(`Sync failed${stageText} · Showing saved data; details in the status line`)}else{notify(`Sync failed${stageText} · See the status line for details`)}}finally{syncInFlight=false;lastSynced()}}
 
+// === Static geographic map card (Refined Balanced Dashboard, M4) =====
+// A static, non-interactive header card drawn from the prepared
+// geometry asset and the existing county colour assignments. The
+// anchor county is the active geographic profile's centre county -
+// read from the profile, never hardcoded here. When the geometry
+// asset is unavailable or cannot support an honest map, the card
+// keeps its space and shows the D4 placeholder instead; a valid
+// asset on a later load renders the map automatically. Never runs
+// on a blank installation (init returns before this is called, and
+// the whole header is hidden there in any case).
+async function initGeoMapCard(){
+  const el = $('#geo-map-card');
+  if (!el) return;
+  const profile = activeGeoProfile();
+  const kindLabel = (profile?.name || 'Home Base').split(' - ')[0];
+  const areaName = (profile?.name || '').split(' - ')[1] || '';
+  const countyCount = config?.area?.county_count ?? profile?.countyCount ?? 0;
+  const title = `${kindLabel} - ${countyCount} Counties`;
+  const anchorKey = profile?.centre?.county && profile?.centre?.state ? `${profile.centre.county}, ${profile.centre.state}` : null;
+  try {
+    if (!anchorKey) throw new Error('active profile declares no centre county');
+    const res = await fetch('data/county-geometry.json');
+    if (!res.ok) throw new Error(`geometry asset HTTP ${res.status}`);
+    const geometry = await res.json();
+    const model = buildGeoMapModel({ geometry, colors, anchorKey });
+    if (!model.ok) throw new Error(model.reason);
+    const stateNames = Object.values(geometry.states || {}).map(s => s.name).join(' & ');
+    const subtitle = `${areaName ? `${areaName} Search Area` : 'Search Area'}${stateNames ? ` · ${stateNames}` : ''}`;
+    el.innerHTML = geoMapCardHtml(model, { title, subtitle, anchorName: profile.centre.county });
+  } catch (e) {
+    console.warn('Geographic map card: geometry unavailable, showing placeholder', e);
+    el.innerHTML = geoMapPlaceholderHtml({ title, subtitle: areaName ? `${areaName} Search Area` : 'Search Area' });
+  }
+}
+
 function seasonRingSvg(info){
   const { y } = info.today;
   const yearStart = Date.UTC(y, 0, 1), yearDays = (Date.UTC(y + 1, 0, 1) - yearStart) / 86400000;
@@ -479,12 +519,15 @@ function seasonRingSvg(info){
     return `<path d="${arc(angle(startMs), angle(endMs), 38)}" fill="none" stroke="${s.color}" stroke-width="${current ? 12 : 7}" stroke-linecap="round" opacity="${current ? 1 : .5}"><title>${s.name}</title></path>`;
   }).join('');
   const [mx, my] = polar(angle(Date.UTC(y, info.today.m - 1, info.today.d)), 38);
-  return `<svg viewBox="0 0 96 96" width="92" height="92" aria-hidden="true">${arcs}<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="5" fill="#16324f" stroke="#fff" stroke-width="2"/></svg>`;
+  // The current date sits in the wheel's centre (the donut hole), in
+  // abbreviated form - it moved here from the line below the wheel
+  // (2026-11-30 refinement); the same date value drives both.
+  const dateLabel = monthDayShortLabel(Date.UTC(y, info.today.m - 1, info.today.d));
+  return `<svg viewBox="0 0 96 96" width="92" height="92" aria-hidden="true">${arcs}<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="5" fill="#16324f" stroke="#fff" stroke-width="2"/><text class="ring-date" x="48" y="48" text-anchor="middle" dominant-baseline="central">${dateLabel}</text></svg>`;
 }
 function renderSeason(){
   const info = ecologicalSeason();
   $('#season-name').textContent = `${info.phase} ${info.season.name}`;
-  $('#season-date').textContent = monthDayLabel(Date.UTC(info.today.y, info.today.m - 1, info.today.d));
   const nextLabel = monthDayLabel(info.nextAt);
   $('#season-next').textContent = (info.phase === 'Late' || info.daysToNext <= 21)
     ? `${info.next.name} is around the corner · begins ${nextLabel}`
@@ -492,6 +535,53 @@ function renderSeason(){
   $('#season-ring').innerHTML = seasonRingSvg(info);
   const nextIsNear = info.phase === 'Late' || info.daysToNext <= 21;
   $('#season-track').innerHTML = ECO_SEASONS.map(s => `<span class="season-seg${s.name === info.season.name ? ' current' : ''}${nextIsNear && s.name === info.next.name ? ' next' : ''}" style="--seg:${s.color}">${s.name}${nextIsNear && s.name === info.next.name ? ' · next' : ''}</span>`).join('');
+}
+// Small stroke glyphs for the forecast pills' inclement-weather
+// symbol, in the app's inline-SVG style (the season wheel, the map
+// card). One per inclement kind from src/weather-pills.js; a fair
+// hour gets no symbol at all.
+function wxKindIcon(kind){
+  const paths = {
+    rain: '<path d="M6.5 13.5a4.3 4.3 0 1 1 .8-8.5A5.3 5.3 0 0 1 17.4 6.2a3.7 3.7 0 0 1-.6 7.3"/><path d="M8.2 16.8l-1 2.6M12.6 16.8l-1 2.6M17 16.8l-1 2.6"/>',
+    snow: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/>',
+    storm: '<path d="M13 2.5L4.8 13.8h6L9.4 21.5 18.8 10h-6.2L13 2.5z" fill="currentColor" stroke="none"/>',
+    wind: '<path d="M3 8.2h9.2a2.9 2.9 0 1 0-2.9-2.9M2 13h13.2a2.9 2.9 0 1 1-2.9 2.9"/>'
+  };
+  const labels = { rain: 'Precipitation expected', snow: 'Snow expected', storm: 'Thunderstorm expected', wind: 'High wind expected' };
+  return `<svg class="wx-pill-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${labels[kind]}"><title>${labels[kind]}</title>${paths[kind]}</svg>`;
+}
+// The +6h / +12h forecast pills inside the weather card (they replace
+// the retired four-hourly strip). Hours and temperatures come from
+// the hourly series of the same forecast response; the symbol beside
+// the hour appears only when that hour is inclement.
+function renderForecastPills(hourly, timeZone){
+  const el = $('#wx-pills');
+  if (!el) return;
+  const pills = selectForecastPills(hourly, Date.now(), timeZone);
+  el.innerHTML = pills.map(p => {
+    const detail = `${weatherText(p.weatherCode)}${p.kind === 'wind' && p.windMph != null ? `, wind ${Math.round(p.windMph)} mph` : ''}`;
+    const title = `In ${p.offsetHours} hours (${p.hourLabel}): ${p.tempF != null ? `${Math.round(p.tempF)}°F` : 'temperature unavailable'}, ${detail}`;
+    return `<span class="weather-pill" data-offset="${p.offsetHours}"${p.kind ? ` data-kind="${p.kind}"` : ''} title="${safe(title)}"><span class="wx-pill-offset">+${p.offsetHours}h</span>${p.kind ? wxKindIcon(p.kind) : ''}<span class="wx-pill-hour">${p.hourLabel}</span><span class="wx-pill-temp">${p.tempF != null ? `${Math.round(p.tempF)}°` : '-'}</span></span>`;
+  }).join('');
+}
+// The weather card's clock: the current time locked to the Anchor
+// County's timezone, resolved from the ACTIVE geographic profile's
+// weather context (the same source loadWeather uses - for the Twin
+// Cities Home Base that is America/Chicago, declared on the profile;
+// no zone is named here). Refreshed every 30 seconds; each tick
+// re-reads the context, so the clock follows a profile change.
+let anchorClockTimer = null;
+function startAnchorClock(){
+  const el = $('#wx-clock');
+  if (!el) return;
+  const tick = () => {
+    const ctx = activeWeatherContext();
+    if (!ctx?.timezone) { el.textContent = ''; return; }
+    el.textContent = formatAnchorTime(Date.now(), ctx.timezone);
+  };
+  tick();
+  if (anchorClockTimer) clearInterval(anchorClockTimer);
+  anchorClockTimer = setInterval(tick, 30000);
 }
 async function loadWeather(){
   if (installationBlank) return; // no configured area, so no weather location exists to show
@@ -503,7 +593,7 @@ async function loadWeather(){
   const ctx = activeWeatherContext();
   if (!ctx) { seasonalTheme?.setSunTimes(null); const el = $('#wx-now'); if (el) el.textContent = 'Weather unavailable for this area'; return; }
   try{
-    const params = new URLSearchParams({ latitude: String(ctx.latitude), longitude: String(ctx.longitude), current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m', hourly: 'temperature_2m', daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,wind_speed_10m_max', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', timezone: ctx.timezone, forecast_days: '1' });
+    const params = new URLSearchParams({ latitude: String(ctx.latitude), longitude: String(ctx.longitude), current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m', hourly: 'temperature_2m,weather_code,wind_speed_10m', daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,wind_speed_10m_max', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', timezone: ctx.timezone, forecast_days: '2' });
     const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal: AbortSignal.timeout(10000) });
     if (!res.ok) throw new Error('weather unavailable');
     const w = await res.json(), c = w.current, d = w.daily;
@@ -515,8 +605,7 @@ async function loadWeather(){
     $('#wx-wind').textContent = `Wind ${Math.round(c.wind_speed_10m)} mph now · ${Math.round(d.wind_speed_10m_max[0])} mph max`;
     $('#wx-sun').textContent = `Sunrise ${fmtTime(d.sunrise[0])} · Sunset ${fmtTime(d.sunset[0])}`;
     seasonalTheme?.setSunTimes({ sunrise: d.sunrise[0], sunset: d.sunset[0] });
-    const hoursEl = $('#wx-hours');
-    if (hoursEl) { const times = w.hourly?.time || [], temps = w.hourly?.temperature_2m || []; hoursEl.innerHTML = times.map((t, i) => ({ h: Number(t.slice(11, 13)), temp: temps[i] })).filter(x => x.temp != null && x.h % 4 === 0).map(x => `<span class="weather-hour">${x.h === 0 ? '12 AM' : x.h < 12 ? `${x.h} AM` : x.h === 12 ? '12 PM' : `${x.h - 12} PM`} · ${Math.round(x.temp)}°</span>`).join(''); }
+    renderForecastPills(w.hourly, ctx.timezone);
   }catch{ seasonalTheme?.setSunTimes(null); const el = $('#wx-now'); if (el) el.textContent = 'Weather unavailable right now'; }
 }
 
@@ -580,6 +669,8 @@ async function init(){try{[config,colors,mou]=await Promise.all([fetch('data/con
   // early), so a blank install gets no artwork, no control, and no
   // theme storage writes.
   seasonalTheme = createSeasonalTheme({ getSeasonName: () => ecologicalSeason().season.name, getProfileId: () => sessionState?.activeGeographicProfileId || null });
+  initGeoMapCard();
+  startAnchorClock();
   loadWeather();const cache=await readCache();if(cache?.data){data=cache.data;renderData();lastSynced()}else{updateHeader();applyHomepagePlan()};sync(false);
 }
 init();

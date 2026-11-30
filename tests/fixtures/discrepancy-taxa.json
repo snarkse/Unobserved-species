@@ -1,0 +1,995 @@
+{
+ "source": "Twin Cities pool discrepancy investigation, 2026-11-30 (pool-diff). Derived from raw/recount_area.json, raw/recount_global.json, raw/app_area_summed.json, missing_from_app_pool.json, extra_in_app_pool.json. recountAreaCount is the no-rank species_counts count (infraspecies observations rolled up to the species row); appAreaCount is the old rank=species per-county summed count (null when absent).",
+ "entries": [
+  {
+   "id": 1102243,
+   "name": "Lepomis macrochirus \u00d7 cyanellus",
+   "common": "Greengill Sunfish",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 184,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1102244,
+   "name": "Lepomis gibbosus \u00d7 cyanellus",
+   "common": "Pumpkinseed \u00d7 Green Sunfish",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 100,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 198813,
+   "name": "Nymphalis l-album",
+   "common": "Compton Tortoiseshell",
+   "category": "deflated_below_threshold",
+   "recountAreaRank": "species",
+   "recountAreaCount": 86,
+   "appAreaCount": 2,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1430475,
+   "name": "Porcellionides pruinosus",
+   "common": "Powderblues",
+   "category": "non_species",
+   "recountAreaRank": "complex",
+   "recountAreaCount": 79,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 181862,
+   "name": "Salix \u00d7 pendulina",
+   "common": "weeping crack willow",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 61,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 894742,
+   "name": "Laphria sericea",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "complex",
+   "recountAreaCount": 57,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1102245,
+   "name": "Lepomis gibbosus \u00d7 macrochirus",
+   "common": "Pumpkinseed \u00d7 Bluegill",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 49,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 170851,
+   "name": "Lonicera \u00d7 bella",
+   "common": "showy fly honeysuckle",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 44,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 518415,
+   "name": "Anas rubripes \u00d7 platyrhynchos",
+   "common": "American Black Duck \u00d7 Mallard",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 41,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 7018,
+   "name": "Anser anser",
+   "common": "Greylag Goose",
+   "category": "deflated_below_threshold",
+   "recountAreaRank": "species",
+   "recountAreaCount": 41,
+   "appAreaCount": 1,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 170461,
+   "name": "Acer \u00d7 freemanii",
+   "common": "Freeman's Maple",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 32,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 57845,
+   "name": "Sialis",
+   "common": "Holarctic Alderflies",
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 30,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 882,
+   "name": "Gallus gallus",
+   "common": "Red Junglefowl",
+   "category": "deflated_below_threshold",
+   "recountAreaRank": "species",
+   "recountAreaCount": 29,
+   "appAreaCount": 2,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 7120,
+   "name": "Cairina moschata",
+   "common": "Muscovy Duck",
+   "category": "deflated_below_threshold",
+   "recountAreaRank": "species",
+   "recountAreaCount": 29,
+   "appAreaCount": 1,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 181686,
+   "name": "Typha \u00d7 glauca",
+   "common": "hybrid cattail",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 27,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 472287,
+   "name": "Anser anser \u00d7 cygnoides",
+   "common": "Greylag \u00d7 Swan Goose",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 25,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1098608,
+   "name": "Paragus",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "subgenus",
+   "recountAreaCount": 24,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 994782,
+   "name": "Ampelovirus",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 24,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 857006,
+   "name": "Iris \u00d7 hybrida",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 23,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 170946,
+   "name": "Populus \u00d7 rouleauana",
+   "common": "Rouleau's Poplar",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 21,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 101053,
+   "name": "Fundulus diaphanus",
+   "common": "Banded Killifish",
+   "category": "absent_infraspecies_only",
+   "recountAreaRank": "species",
+   "recountAreaCount": 20,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 181684,
+   "name": "Populus \u00d7 canadensis",
+   "common": "Hybrid Black-poplar",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 18,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 170980,
+   "name": "Quercus \u00d7 bebbiana",
+   "common": "Bebb's Oak",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 16,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 78846,
+   "name": "Rhodiola integrifolia",
+   "common": "western roseroot",
+   "category": "absent_infraspecies_only",
+   "recountAreaRank": "species",
+   "recountAreaCount": 15,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1545832,
+   "name": "Paranotropis volucellus \u00d7 wickliffi",
+   "common": "Mimic \u00d7 Channel Shiner",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 14,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 850784,
+   "name": "Reynoutria \u00d7 bohemica",
+   "common": "Bohemian Knotweed",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 14,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 171077,
+   "name": "Rhus \u00d7 pulvinata",
+   "common": "Northern Sumac",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 13,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 564408,
+   "name": "Anas platyrhynchos \u00d7 Mareca strepera",
+   "common": "Brewer's Duck",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 13,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 173250,
+   "name": "Buenoa",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 12,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1246768,
+   "name": "Gerris",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "subgenus",
+   "recountAreaCount": 11,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 417618,
+   "name": "Esox masquinongy \u00d7 lucius",
+   "common": "Tiger Muskellunge",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 11,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 250810,
+   "name": "Elampus",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 11,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 326092,
+   "name": "Anas platyrhynchos \u00d7 Cairina moschata",
+   "common": "Mallard \u00d7 Muscovy Duck",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 11,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 173601,
+   "name": "Enochrus",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 10,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1667148,
+   "name": "Anser anser \u00d7 Branta canadensis",
+   "common": "Greylag \u00d7 Canada Goose",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 10,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 177741,
+   "name": "Hydrochus",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 8,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1363650,
+   "name": "Hylotelephium \u00d7 mottramianum",
+   "common": "Autumn Joy",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 8,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 491202,
+   "name": "Medicago \u00d7 varia",
+   "common": "Sand Lucerne",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 8,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 179785,
+   "name": "Omalus",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 7,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 704762,
+   "name": "Neascus",
+   "common": "Black Spot Disease",
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 7,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 170750,
+   "name": "Gentiana \u00d7 pallidocyanea",
+   "common": "Hybrid Bottle Gentian",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 7,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 19339,
+   "name": "Melopsittacus undulatus",
+   "common": "Budgerigar",
+   "category": "absent_infraspecies_only",
+   "recountAreaRank": "species",
+   "recountAreaCount": 7,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 224663,
+   "name": "Melanoplus foedus",
+   "common": "Striped Sand Grasshopper",
+   "category": "absent_infraspecies_only",
+   "recountAreaRank": "species",
+   "recountAreaCount": 7,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 153567,
+   "name": "Anyphaena",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 7,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1633390,
+   "name": "Rivellia quadrifasciata",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "complex",
+   "recountAreaCount": 6,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1564808,
+   "name": "Lespedeza capitata \u00d7 leptostachya",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 6,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 39563,
+   "name": "Apalone mutica",
+   "common": "Smooth Softshell",
+   "category": "deflated_below_threshold",
+   "recountAreaRank": "species",
+   "recountAreaCount": 6,
+   "appAreaCount": 1,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 177882,
+   "name": "Hesperocorixa",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 6,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 789795,
+   "name": "Hoplisoides nebulosus",
+   "common": null,
+   "category": "absent_infraspecies_only",
+   "recountAreaRank": "species",
+   "recountAreaCount": 6,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 928592,
+   "name": "Rubus \u00d7 neglectus",
+   "common": "purple raspberry",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 6,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 709635,
+   "name": "Iris \u00d7 germanica",
+   "common": "Bearded iris",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 5,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 171203,
+   "name": "Viola \u00d7 wittrockiana",
+   "common": "garden pansy",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 5,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 178382,
+   "name": "Perlesta",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 5,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 479654,
+   "name": "Centaurea \u00d7 moncktonii",
+   "common": "Monckton's Knapweed",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 5,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 170914,
+   "name": "Petunia \u00d7 atkinsiana",
+   "common": "garden petunia",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 5,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 250804,
+   "name": "Caenochrysis",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 5,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 90577,
+   "name": "Oxyloma",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 5,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1714691,
+   "name": "Stenacron interpunctatum",
+   "common": null,
+   "category": "absent_infraspecies_only",
+   "recountAreaRank": "species",
+   "recountAreaCount": 4,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1446403,
+   "name": "Viola \u00d7 williamsii",
+   "common": "Horned pansy",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 4,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 518173,
+   "name": "Vermivora chrysoptera \u00d7 cyanoptera",
+   "common": "Golden-winged \u00d7 Blue-winged Warbler",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 4,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 300583,
+   "name": "Euodynerus hidalgo",
+   "common": "Hidalgo Mason Wasp",
+   "category": "deflated_below_threshold",
+   "recountAreaRank": "species",
+   "recountAreaCount": 4,
+   "appAreaCount": 1,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 484393,
+   "name": "Bucephala clangula \u00d7 Lophodytes cucullatus",
+   "common": "Common Goldeneye \u00d7 Hooded Merganser",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 4,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1667135,
+   "name": "Anser cygnoides \u00d7 Branta canadensis",
+   "common": "Swan Goose \u00d7 Canada Goose",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 4,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1272393,
+   "name": "Lasius claviger \u00d7 latipes",
+   "common": "Common \u00d7 Wide-legged Citronella Ant",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 4,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 154299,
+   "name": "Aristida longespica",
+   "common": "Slim-spike Three-awn Grass",
+   "category": "deflated_below_threshold",
+   "recountAreaRank": "species",
+   "recountAreaCount": 4,
+   "appAreaCount": 1,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 545982,
+   "name": "Aix sponsa \u00d7 Anas platyrhynchos",
+   "common": "Wood Duck \u00d7 Mallard",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 4,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 548070,
+   "name": "Chaoborus",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "subgenus",
+   "recountAreaCount": 4,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1458054,
+   "name": "Anser caerulescens \u00d7 albifrons",
+   "common": "Snow \u00d7 Greater White-fronted Goose",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 4,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 506262,
+   "name": "Xanthium orientale",
+   "common": "common cocklebur",
+   "category": "deflated_below_threshold",
+   "recountAreaRank": "species",
+   "recountAreaCount": 4,
+   "appAreaCount": 1,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1199528,
+   "name": "Lolium \u00d7 boucheanum",
+   "common": "Hybrid Ryegrass",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 4,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 170939,
+   "name": "Populus \u00d7 canescens",
+   "common": "Grey Poplar",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 4,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1112064,
+   "name": "Aedes canadensis",
+   "common": "Woodland Pool Mosquito",
+   "category": "deflated_below_threshold",
+   "recountAreaRank": "species",
+   "recountAreaCount": 3,
+   "appAreaCount": 2,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 224279,
+   "name": "Maccaffertium terminatum",
+   "common": null,
+   "category": "deflated_below_threshold",
+   "recountAreaRank": "species",
+   "recountAreaCount": 3,
+   "appAreaCount": 1,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 451105,
+   "name": "Dellacasiellus",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 171053,
+   "name": "Quercus \u00d7 schuettei",
+   "common": "Schuette's oak",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 470611,
+   "name": "Gorytes",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 705661,
+   "name": "Salmo trutta \u00d7 Salvelinus fontinalis",
+   "common": "Tiger Trout",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 1122498,
+   "name": "Rheumaptera hastata",
+   "common": "Spear-marked and White-banded Black Moths",
+   "category": "non_species",
+   "recountAreaRank": "complex",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 481477,
+   "name": "Trypoxylon collinum",
+   "common": null,
+   "category": "deflated_below_threshold",
+   "recountAreaRank": "species",
+   "recountAreaCount": 3,
+   "appAreaCount": 2,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 127179,
+   "name": "Limnia",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 533200,
+   "name": "Aythya americana \u00d7 collaris",
+   "common": "Redhead \u00d7 Ring-necked Duck",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 533255,
+   "name": "Bucephala albeola \u00d7 clangula",
+   "common": "Bufflehead \u00d7 Common Goldeneye",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 170774,
+   "name": "Helianthus \u00d7 laetiflorus",
+   "common": "perennial sunflower",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 119136,
+   "name": "Perilla frutescens",
+   "common": "beefsteak plant",
+   "category": "deflated_below_threshold",
+   "recountAreaRank": "species",
+   "recountAreaCount": 3,
+   "appAreaCount": 2,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 7014,
+   "name": "Anser cygnoides",
+   "common": "Swan Goose",
+   "category": "absent_infraspecies_only",
+   "recountAreaRank": "species",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 131958,
+   "name": "Sphaeridium",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 702867,
+   "name": "Phengodes fusciceps",
+   "common": null,
+   "category": "absent_infraspecies_only",
+   "recountAreaRank": "species",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 382882,
+   "name": "Lactarius pubescens",
+   "common": "Downy milk cap",
+   "category": "deflated_below_threshold",
+   "recountAreaRank": "species",
+   "recountAreaCount": 3,
+   "appAreaCount": 2,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 904631,
+   "name": "Narceus americanus",
+   "common": "American Giant Millipede Complex",
+   "category": "non_species",
+   "recountAreaRank": "complex",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 123851,
+   "name": "Spirogyra",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 153570,
+   "name": "Hypsosinga",
+   "common": null,
+   "category": "non_species",
+   "recountAreaRank": "genus",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 468988,
+   "name": "Anas platyrhynchos \u00d7 acuta",
+   "common": "Mallard \u00d7 Northern Pintail",
+   "category": "non_species",
+   "recountAreaRank": "hybrid",
+   "recountAreaCount": 3,
+   "appAreaCount": null,
+   "inRecountGlobal": false
+  },
+  {
+   "id": 58523,
+   "name": "Papilio polyxenes",
+   "common": "Black Swallowtail",
+   "category": "escaped_exclusion",
+   "recountAreaRank": "species",
+   "recountAreaCount": 2657,
+   "appAreaCount": 1864,
+   "inRecountGlobal": true
+  },
+  {
+   "id": 64237,
+   "name": "Phragmites australis",
+   "common": "common reed",
+   "category": "escaped_exclusion",
+   "recountAreaRank": "species",
+   "recountAreaCount": 414,
+   "appAreaCount": 307,
+   "inRecountGlobal": true
+  },
+  {
+   "id": 161660,
+   "name": "Delphinium carolinianum",
+   "common": "Wild Blue Larkspur",
+   "category": "escaped_exclusion",
+   "recountAreaRank": "species",
+   "recountAreaCount": 511,
+   "appAreaCount": 170,
+   "inRecountGlobal": true
+  },
+  {
+   "id": 48715,
+   "name": "Amanita muscaria",
+   "common": "Fly Agaric",
+   "category": "escaped_exclusion",
+   "recountAreaRank": "species",
+   "recountAreaCount": 506,
+   "appAreaCount": 149,
+   "inRecountGlobal": true
+  },
+  {
+   "id": 53271,
+   "name": "Brassica rapa",
+   "common": "field mustard",
+   "category": "escaped_exclusion",
+   "recountAreaRank": "species",
+   "recountAreaCount": 16,
+   "appAreaCount": 15,
+   "inRecountGlobal": true
+  },
+  {
+   "id": 3017,
+   "name": "Columba livia",
+   "common": "Rock Pigeon",
+   "category": "escaped_exclusion",
+   "recountAreaRank": "species",
+   "recountAreaCount": 1300,
+   "appAreaCount": 5,
+   "inRecountGlobal": true
+  },
+  {
+   "id": 133622,
+   "name": "Tropisternus lateralis",
+   "common": "Lateral-lined Water Beetle",
+   "category": "escaped_exclusion",
+   "recountAreaRank": "species",
+   "recountAreaCount": 26,
+   "appAreaCount": 5,
+   "inRecountGlobal": true
+  }
+ ]
+}

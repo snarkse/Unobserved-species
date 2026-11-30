@@ -87,11 +87,14 @@ test('refresh builds the expected pool from the configured identity', async () =
 test('acceptance 5: changing the configured identity changes query inputs and the checkpoint fingerprint', async () => {
   installFakeIndexedDB();
   const data = await loadDataModule('export { allPages };');
-  // Fingerprint: the identity is a component, and the value for the real
-  // installation still matches the pre-Stage-1 formula exactly, so
-  // checkpoints written before the refactor remain valid.
+  // Fingerprint: the identity is a component. The version component is 4
+  // since the extension of the taxonomic eligibility correction to
+  // personal observation history (2026-11-30; the correction itself set
+  // 3): the bump deliberately invalidates checkpoints written under the
+  // rank-filtered semantics (versions 1-3), which must never be resumed
+  // into the corrected pipeline. Every other component is unchanged.
   const legacy = [
-    2, 9701310, 3, '2026-11-21',
+    4, 9701310, 3, '2026-11-21',
     config.area.counties.map(c => `${c.county}, ${c.state}:${c.place_id}`).join('|')
   ].join('::');
   assert.equal(data.checkpointFingerprint(config, 9701310), legacy);

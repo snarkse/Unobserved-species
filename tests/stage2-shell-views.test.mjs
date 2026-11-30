@@ -141,7 +141,7 @@ test('views 1: a tab feature whose declared view exists is presented and opens',
   assert.deepEqual(summary.missingViews, {});
   // Opening: allowed, into exactly its declared view.
   assert.deepEqual(resolveOpen(entries, 'unobserved-species', existingViewIds(root)),
-    { ok: true, featureId: 'unobserved-species', surface: 'tab', views: ['list-view'], label: 'Unobserved' });
+    { ok: true, featureId: 'unobserved-species', surface: 'tab', views: ['list-view'], label: 'Home' });
   assert.deepEqual(tabViewVisibility(entries, 'unobserved-species').show, ['list-view']);
 });
 

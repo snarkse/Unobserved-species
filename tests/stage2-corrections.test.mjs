@@ -49,22 +49,28 @@ test('operative layout: the default plan is every registered feature, enabled, i
   assert.ok(plan.every(p => p.runnable));
   assert.ok(plan.every(p => p.missing.length === 0));
   // Surfaces are declared per feature, so the shell renders entry points
-  // generically: three tabs, then three header pills, in the established
-  // homepage order (Find a species, Information, Map - the order the
-  // header actually renders; the registry order was corrected to match
-  // it in the final shell correction).
+  // generically. Plan order is the registry order: since the
+  // owner-authorized header navigation change (2026-11-30) that is the
+  // navigation order - Home (unobserved), Map, Find a species,
+  // Information - then Recently observed and Targets. Filtered by
+  // surface, the tabs keep their relative order and the pills read
+  // Map, Find a species, Information.
   assert.deepEqual(plan.filter(p => p.surface === 'tab').map(p => p.featureId),
     ['unobserved-species', 'recently-observed', 'saved-targets']);
   assert.deepEqual(plan.filter(p => p.surface === 'pill').map(p => p.featureId),
-    ['find-a-species', 'information', 'area-map']);
+    ['area-map', 'find-a-species', 'information']);
 });
 
 test('operative layout: a disabled feature leaves the plan; saved order governs the plan order', () => {
   const registry = createFeatureRegistry();
   const layout = buildDefaultLayout(registry);
+  // Orders are pinned explicitly for all three tabs: the intended
+  // sequence must not depend on the registry's default order values
+  // (which changed under the 2026-11-30 navigation reorder).
   layout.features = layout.features.map(f =>
     f.featureId === 'find-a-species' ? { ...f, enabled: false }
     : f.featureId === 'saved-targets' ? { ...f, order: 0 }
+    : f.featureId === 'recently-observed' ? { ...f, order: 1 }
     : f.featureId === 'unobserved-species' ? { ...f, order: 2 }
     : f);
   const plan = homepagePlan(layout, registry, configuredContext());
@@ -117,6 +123,7 @@ test('operative layout: plan order and enabled state survive a persistence round
   layout.features = layout.features.map(f =>
     f.featureId === 'area-map' ? { ...f, enabled: false }
     : f.featureId === 'saved-targets' ? { ...f, order: 0 }
+    : f.featureId === 'recently-observed' ? { ...f, order: 1 }
     : f.featureId === 'unobserved-species' ? { ...f, order: 2 }
     : f);
   await data.saveLayoutConfig(layout, registry);

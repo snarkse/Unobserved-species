@@ -48,9 +48,68 @@
  * nothing - the only write in this module is the override record, on
  * an explicit user choice.
  */
-import { collectionForProfile, resolveTheme } from './theme-manifest.js';
+import { collectionForProfile, resolveTheme, resolveUiTokens } from './theme-manifest.js';
 
 export const BG_OVERRIDE_KEY = 'tcus-bg-override';
+
+/* Dynamic theme tokens (Refined Balanced Dashboard, D6).
+ *
+ * The resolved manifest palette is applied at runtime as inline CSS
+ * custom properties on <html>: this mapping is the single delivery
+ * mechanism for the interface palette, and every themed component
+ * consumes the variables below. (The styles.css banner tables remain
+ * only as the pre-script first-paint fallback for the banner's own
+ * fade/bubble values; no component's palette depends on them once
+ * this module has run.) The mapping covers the application's existing
+ * semantic variables so no component keeps a fixed palette: surfaces,
+ * text, borders, control surfaces, selected-control surfaces, accents
+ * and the focus indicator all follow the active banner - or the
+ * neutral fallback palette in an unpopulated state, whose values are
+ * the application's original base palette. Deliberately NOT themed:
+ * data-bearing colours (county colours, ECO_SEASONS season colours,
+ * rarity/recency/introduced status pills, sync-state colours, Find
+ * verdict colours), which keep their own meaning in every state. */
+export function hexToRgba(hex, alpha) {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+export function cssVarsFor(uiTokens, resolved, appearance) {
+  const t = uiTokens;
+  const vars = {
+    '--bg': t.surface, '--paper': t.surface,
+    '--surface': t.card, '--card': t.card, '--surface-2': t.surface, '--raised': t.raised,
+    '--text': t.text, '--ink': t.text, '--heading': t.text, '--name': t.text,
+    '--text-2': t.text2, '--muted': t.text2, '--faint': t.text2, '--hero-sub': t.text2,
+    '--border': t.border, '--line': t.border, '--border-soft': t.border, '--border-strong': t.border, '--border-dash': t.border,
+    '--chip-border': t.border, '--field-border': t.border, '--btn-border': t.border,
+    '--pool': t.accent, '--accent': t.accent, '--link': t.accent2, '--weather-place': t.accent2,
+    '--chip-bg': t.control, '--tab-bg': t.control, '--btn-bg': t.control, '--field-bg': t.card,
+    '--photo-bg': t.control, '--viewport-bg': t.control, '--icon-bg': t.control,
+    '--tab-active-bg': t.controlSelected, '--btn-active-bg': t.controlSelected,
+    '--tab-active-text': t.onAccent, '--btn-active-text': t.onAccent,
+    '--focus-border': t.focus, '--focus-ring': hexToRgba(t.focus, 0.28),
+    '--active-header-accent': t.accent, '--active-header-accent-text': t.onAccent,
+    '--ui-surface': t.surface, '--ui-card': t.card, '--ui-raised': t.raised, '--ui-text': t.text, '--ui-text-2': t.text2,
+    '--ui-border': t.border, '--ui-accent': t.accent, '--ui-accent-2': t.accent2, '--ui-accent-muted': t.accentMuted,
+    '--ui-control': t.control, '--ui-control-selected': t.controlSelected, '--ui-on-accent': t.onAccent, '--ui-focus': t.focus,
+  };
+  if (resolved && !resolved.fallback && resolved.tokens) {
+    const ap = appearance === 'dark' ? 'dark' : 'light';
+    vars['--active-fade'] = resolved.tokens.fade[ap];
+    vars['--active-fade-band'] = resolved.tokens.fadeBand;
+    vars['--active-bubble'] = resolved.tokens.bubble[ap];
+    vars['--active-band'] = resolved.tokens.band[ap];
+  } else {
+    vars['--active-fade'] = t.surface;
+    vars['--active-fade-band'] = t.surface;
+    vars['--active-bubble'] = t.card;
+    vars['--active-band'] = t.border;
+  }
+  return vars;
+}
 
 // Pure: the sun-rule lighting period for an instant. Day runs from
 // sunrise to sunset; unknown sun times fall back to day.
@@ -109,6 +168,19 @@ export function createSeasonalTheme({ getSeasonName, getProfileId, doc = documen
     try { storage?.removeItem(BG_OVERRIDE_KEY); } catch { /* storage unavailable */ }
   };
 
+  // D6: apply the resolved palette at runtime as inline custom
+  // properties. The appearance axis is the <html> data-theme value
+  // (saved tcus-theme preference or device preference, owned by
+  // src/app.js); this module only reads it, and re-applies when it
+  // changes (see the observer below).
+  function applyTokens(resolved, effPeriod) {
+    const appearance = root.dataset.theme === 'dark' ? 'dark' : 'light';
+    const ui = resolveUiTokens(collectionForProfile(getProfileId?.()), getSeasonName?.(), effPeriod, appearance);
+    const vars = cssVarsFor(ui.tokens, resolved, appearance);
+    for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+    return ui;
+  }
+
   function apply() {
     const collectionId = collectionForProfile(getProfileId?.());
     const seasonName = getSeasonName?.();
@@ -116,7 +188,8 @@ export function createSeasonalTheme({ getSeasonName, getProfileId, doc = documen
     const eff = effectivePeriod(sun, readOverride());
     if (eff.overrideStale) clearOverride();
     const resolved = resolveTheme(collectionId, seasonName, eff.period);
-    current = { ...resolved, sunPeriod: sun, overrideActive: eff.overrideActive };
+    const ui = applyTokens(resolved, eff.period);
+    current = { ...resolved, sunPeriod: sun, overrideActive: eff.overrideActive, uiSource: ui.source };
     if (resolved.fallback) {
       delete root.dataset.bannerSeason;
       delete root.dataset.bannerPeriod;
@@ -130,7 +203,11 @@ export function createSeasonalTheme({ getSeasonName, getProfileId, doc = documen
     if (control && dayBtn && nightBtn) {
       const daySlot = resolveTheme(collectionId, seasonName, 'day');
       const nightSlot = resolveTheme(collectionId, seasonName, 'night');
-      control.hidden = false;
+      // D5: the banner toggle is displayed only when the active
+      // profile has at least two actual banner choices for the
+      // current season; a single available banner (or none) shows no
+      // toggle, since there is nothing to choose between.
+      control.hidden = daySlot.fallback || nightSlot.fallback;
       dayBtn.setAttribute('aria-label', `Sunrise background (${daySlot.animal})`);
       nightBtn.setAttribute('aria-label', `Moonrise background (${nightSlot.animal})`);
       dayBtn.setAttribute('aria-pressed', String(eff.period === 'day'));
@@ -165,5 +242,14 @@ export function createSeasonalTheme({ getSeasonName, getProfileId, doc = documen
 
   apply();
   const timer = setInterval(apply, tickMs);
-  return { apply, choose, setSunTimes, current: () => current, stop: () => clearInterval(timer) };
+  // Re-resolve the palette when the appearance changes (the Light/
+  // Dark toggle in src/app.js flips data-theme on <html>). Only the
+  // data-theme attribute is observed; this module's own data-banner-*
+  // writes do not retrigger it.
+  let observer = null;
+  if (typeof MutationObserver !== 'undefined' && root) {
+    observer = new MutationObserver(() => apply());
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+  return { apply, choose, setSunTimes, current: () => current, stop: () => { clearInterval(timer); observer?.disconnect(); } };
 }

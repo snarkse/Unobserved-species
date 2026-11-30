@@ -16,10 +16,14 @@
  *
  * Geographic rules are registered here AS DATA - never as conditionals
  * in rendering code. Only the Twin Cities / Minnesota collection is
- * registered and populated in this integration. Its Autumnal and
- * Hibernal day/night slots hold the four approved banners; the other
- * four seasons are deliberately unpopulated and resolve to the neutral
- * fallback. Artwork is never borrowed across seasons or collections.
+ * registered and populated in this integration. Its Autumnal, Hibernal,
+ * and Prevernal day/night slots hold the six approved banners; the
+ * other three seasons are deliberately unpopulated and resolve to the
+ * neutral fallback. Artwork is never borrowed across seasons or
+ * collections. (The Prevernal pair was supplied by Elijah on
+ * 2026-11-30 as 1920x1280 PNGs and converted to WebP at quality 92 -
+ * a format conversion only, no art change; see the addendum in
+ * REFINED-DASHBOARD-REPORT.md for source/output checksums.)
  *
  * Season keys are the lowercase names of the candidate's six-season
  * calendar (ECO_SEASONS in src/app.js): prevernal, vernal, estival,
@@ -46,7 +50,30 @@ export const THEME_FALLBACK = Object.freeze({
   fallback: true,
 });
 
+/* Dynamic UI token sets (Refined Balanced Dashboard, D6). Each
+ * populated slot additionally carries a full interface palette - the
+ * twelve required tokens (surface, card, raised, text, text2, border,
+ * accent, accent2, accentMuted, control, controlSelected, focus) plus
+ * onAccent (the text colour that sits on accent / selected-control
+ * surfaces) - in independently curated light and dark variants drawn
+ * from the banner artwork's own colour family and adjusted for
+ * legibility. src/seasonal-theme.js resolves these at runtime and
+ * applies them as CSS custom properties; they are NOT transcribed
+ * into CSS selector tables. The neutral fallback pair below is the
+ * candidate's existing base palette, so an unpopulated state renders
+ * exactly as the pre-dashboard application did. */
+export const UI_TOKEN_KEYS = ['surface', 'card', 'raised', 'text', 'text2', 'border', 'accent', 'accent2', 'accentMuted', 'control', 'controlSelected', 'onAccent', 'focus'];
+
+export const FALLBACK_UI_TOKENS = {
+  light: { surface: '#f7f5ef', card: '#fffefa', raised: '#ffffff', text: '#172b3a', text2: '#405461', border: '#d9dedc', accent: '#16324f', accent2: '#28668a', accentMuted: '#5f6f7a', control: '#f7f4ed', controlSelected: '#16324f', onAccent: '#ffffff', focus: '#4e819e' },
+  dark: { surface: '#0d1821', card: '#14232e', raised: '#1a2c39', text: '#e8f0f4', text2: '#b9cbd6', border: '#2c4252', accent: '#7cc3ea', accent2: '#8fc3e8', accentMuted: '#93a9b8', control: '#1d303f', controlSelected: '#7cc3ea', onAccent: '#0d2233', focus: '#7cc3ea' },
+};
+
 const autumnalDayTokens = {
+  ui: {
+    light: { surface: '#f6f1e3', card: '#fffdf4', raised: '#ffffff', text: '#21332b', text2: '#4a5d50', border: '#d5c9ab', accent: '#2f4f3e', accent2: '#9c6d1e', accentMuted: '#5f7f78', control: '#efe8d3', controlSelected: '#2f4f3e', onAccent: '#ffffff', focus: '#1f6f9f' },
+    dark: { surface: '#16211b', card: '#1f2f26', raised: '#2a4034', text: '#edf3ea', text2: '#b7c9b8', border: '#3c5747', accent: '#a9c795', accent2: '#dcb45e', accentMuted: '#7fa393', control: '#2a4034', controlSelected: '#a9c795', onAccent: '#16200f', focus: '#8fc1d9' },
+  },
   fade: { light: '#c6dbe1', dark: '#2c4753' },
   fadeBand: '#5d6b67',
   bubble: { light: 'rgb(224 238 238 / 0.62)', dark: 'rgb(34 54 58 / 0.62)' },
@@ -58,6 +85,10 @@ const autumnalDayTokens = {
   },
 };
 const autumnalNightTokens = {
+  ui: {
+    light: { surface: '#edf1f4', card: '#fbfdfe', raised: '#ffffff', text: '#1c2f40', text2: '#47617a', border: '#bccfdb', accent: '#274b66', accent2: '#3d7ca3', accentMuted: '#628198', control: '#e0eaf1', controlSelected: '#274b66', onAccent: '#ffffff', focus: '#1f6f9f' },
+    dark: { surface: '#101e2b', card: '#182b3d', raised: '#21374e', text: '#e8f1f8', text2: '#aec4d8', border: '#31506e', accent: '#8fc1d9', accent2: '#6fa8c4', accentMuted: '#5f829e', control: '#21374e', controlSelected: '#8fc1d9', onAccent: '#0b2233', focus: '#a9d3ea' },
+  },
   fade: { light: '#a9bfd1', dark: '#1d354c' },
   fadeBand: '#192b3c',
   bubble: { light: 'rgb(208 224 238 / 0.62)', dark: 'rgb(23 40 56 / 0.62)' },
@@ -69,6 +100,10 @@ const autumnalNightTokens = {
   },
 };
 const hibernalDayTokens = {
+  ui: {
+    light: { surface: '#edf0f5', card: '#fcfdff', raised: '#ffffff', text: '#222e3a', text2: '#4b5c6f', border: '#c3d0df', accent: '#313e33', accent2: '#4f7189', accentMuted: '#71879c', control: '#e2eaf1', controlSelected: '#313e33', onAccent: '#ffffff', focus: '#2c5f8a' },
+    dark: { surface: '#17222f', card: '#212f40', raised: '#2c4055', text: '#edf2f8', text2: '#b9cbdd', border: '#3a546e', accent: '#b0c2b4', accent2: '#93aec6', accentMuted: '#71879c', control: '#2c4055', controlSelected: '#b0c2b4', onAccent: '#14231a', focus: '#aec6e8' },
+  },
   fade: { light: '#cfdbec', dark: '#2f4256' },
   fadeBand: '#bcc4d2',
   bubble: { light: 'rgb(168 185 207 / 0.62)', dark: 'rgb(34 44 56 / 0.62)' },
@@ -79,7 +114,41 @@ const hibernalDayTokens = {
     dark: 'linear-gradient(90deg, #232d26, #43596a, #6b5443)',
   },
 };
+const prevernalDayTokens = {
+  ui: {
+    light: { surface: '#edf2f8', card: '#fcfdff', raised: '#ffffff', text: '#1d2e3c', text2: '#46586a', border: '#c3d2e2', accent: '#2c4a56', accent2: '#9c5a1e', accentMuted: '#64809a', control: '#e2ebf4', controlSelected: '#2c4a56', onAccent: '#ffffff', focus: '#1f6f9f' },
+    dark: { surface: '#14222e', card: '#1d2f40', raised: '#27394e', text: '#ecf3f9', text2: '#b4c8da', border: '#35506a', accent: '#a9c6de', accent2: '#dcab6a', accentMuted: '#7d97ad', control: '#27394e', controlSelected: '#a9c6de', onAccent: '#10222e', focus: '#a9d3ea' },
+  },
+  fade: { light: '#c3d5ea', dark: '#33465e' },
+  fadeBand: '#9e9089',
+  bubble: { light: 'rgb(214 228 243 / 0.62)', dark: 'rgb(30 44 62 / 0.62)' },
+  headerAccent: { light: '#2c4a56', dark: '#a9c6de' },
+  headerAccentText: { light: '#ffffff', dark: '#10222e' },
+  band: {
+    light: 'linear-gradient(90deg, #46514e, #7897b2, #c2d3e9)',
+    dark: 'linear-gradient(90deg, #22303c, #46586e, #8fb0d0)',
+  },
+};
+const prevernalNightTokens = {
+  ui: {
+    light: { surface: '#e9eef6', card: '#fafcff', raised: '#ffffff', text: '#1a283e', text2: '#435771', border: '#bccbdd', accent: '#1c3050', accent2: '#476ca3', accentMuted: '#7188a8', control: '#dde7f2', controlSelected: '#1c3050', onAccent: '#ffffff', focus: '#2c5a8a' },
+    dark: { surface: '#0a1524', card: '#122136', raised: '#1a2c47', text: '#e9f0fa', text2: '#b0c4de', border: '#2b4464', accent: '#b8cde8', accent2: '#82a0c4', accentMuted: '#5f7ea3', control: '#1a2c47', controlSelected: '#b8cde8', onAccent: '#0a1a2e', focus: '#c9dcf4' },
+  },
+  fade: { light: '#aebfd8', dark: '#16283f' },
+  fadeBand: '#3b4559',
+  bubble: { light: 'rgb(150 172 205 / 0.62)', dark: 'rgb(10 20 36 / 0.62)' },
+  headerAccent: { light: '#16283f', dark: '#b8cde8' },
+  headerAccentText: { light: '#ffffff', dark: '#0a1a2e' },
+  band: {
+    light: 'linear-gradient(90deg, #13233b, #2a3c5a, #4d6182)',
+    dark: 'linear-gradient(90deg, #0a1626, #1e2e47, #5f7ea3)',
+  },
+};
 const hibernalNightTokens = {
+  ui: {
+    light: { surface: '#e8edf6', card: '#fafcff', raised: '#ffffff', text: '#1b2a3e', text2: '#43576e', border: '#b9c8dc', accent: '#12233b', accent2: '#476ca3', accentMuted: '#7188a8', control: '#dbe5f1', controlSelected: '#12233b', onAccent: '#ffffff', focus: '#2c5a8a' },
+    dark: { surface: '#0b1626', card: '#132339', raised: '#1b3049', text: '#e9f0fa', text2: '#b2c6de', border: '#2c4a6b', accent: '#aec6e8', accent2: '#7b96bf', accentMuted: '#5f7ea3', control: '#1b3049', controlSelected: '#aec6e8', onAccent: '#0a1f33', focus: '#c3d7f2' },
+  },
   fade: { light: '#b1c0d8', dark: '#12233b' },
   fadeBand: '#637aa0',
   bubble: { light: 'rgb(115 143 187 / 0.62)', dark: 'rgb(12 26 44 / 0.62)' },
@@ -104,6 +173,10 @@ export const THEME_COLLECTIONS = {
     profileIds: ['home-base-twin-cities'],
     homeState: 'MN',
     seasons: {
+      prevernal: {
+        day: { asset: 'backgrounds/twin-cities/prevernal/day.webp', animal: 'American Robin', tokens: prevernalDayTokens },
+        night: { asset: 'backgrounds/twin-cities/prevernal/night.webp', animal: 'American Woodcock', tokens: prevernalNightTokens },
+      },
       autumnal: {
         day: { asset: 'backgrounds/twin-cities/autumnal/day.webp', animal: 'Trumpeter Swan', tokens: autumnalDayTokens },
         night: { asset: 'backgrounds/twin-cities/autumnal/night.webp', animal: 'American Beaver', tokens: autumnalNightTokens },
@@ -112,7 +185,7 @@ export const THEME_COLLECTIONS = {
         day: { asset: 'backgrounds/twin-cities/hibernal/day.webp', animal: 'Fisher', tokens: hibernalDayTokens },
         night: { asset: 'backgrounds/twin-cities/hibernal/night.webp', animal: 'Great Horned Owl', tokens: hibernalNightTokens },
       },
-      // prevernal, vernal, estival, serotinal: deliberately
+      // vernal, estival, serotinal: deliberately
       // unpopulated - they resolve to THEME_FALLBACK.
     },
   },
@@ -158,4 +231,21 @@ export function resolveTheme(collectionId, seasonName, period) {
     tokens: slot.tokens,
     fallback: false,
   };
+}
+
+// Pure: the dynamic UI token set for a theme state and appearance
+// (Refined Balanced Dashboard, D6). Resolution follows the approved
+// order - active geographic profile (via its collection), ecological
+// season, available banner + selected period, then appearance - and
+// returns the slot's curated palette for that appearance, or the
+// neutral fallback palette when the slot is unpopulated. A palette is
+// never borrowed across seasons or collections: an unpopulated state
+// gets the fallback pair, not a neighbouring banner's colours.
+export function resolveUiTokens(collectionId, seasonName, period, appearance) {
+  const ap = appearance === 'dark' ? 'dark' : 'light';
+  const resolved = resolveTheme(collectionId, seasonName, period);
+  if (!resolved.fallback && resolved.tokens?.ui) {
+    return { tokens: resolved.tokens.ui[ap], appearance: ap, source: 'banner', fallback: false, season: resolved.season, period: resolved.period };
+  }
+  return { tokens: FALLBACK_UI_TOKENS[ap], appearance: ap, source: 'fallback', fallback: true, season: resolved.season, period: resolved.period };
 }

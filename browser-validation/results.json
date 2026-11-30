@@ -1,10 +1,10 @@
 {
   "browserVersion": "Chrome/158.0.8127.88",
   "blockedHosts": {
-    "fonts.googleapis.com": 50,
-    "moumn.org": 49,
-    "api.open-meteo.com": 16,
-    "api.inaturalist.org": 13
+    "fonts.googleapis.com": 84,
+    "moumn.org": 83,
+    "api.open-meteo.com": 21,
+    "api.inaturalist.org": 18
   },
   "results": [
     {
@@ -27,21 +27,39 @@
     },
     {
       "group": "default",
-      "name": "entry-point order (tabs)",
+      "name": "entry-point order (header navigation)",
       "pass": true,
-      "evidence": "unobserved-species, recently-observed, saved-targets"
+      "evidence": "unobserved-species, area-map, find-a-species, information"
     },
     {
       "group": "default",
-      "name": "entry-point order (pills)",
+      "name": "entry-point order (tabs)",
       "pass": true,
-      "evidence": "find-a-species, information, area-map"
+      "evidence": "recently-observed, saved-targets"
+    },
+    {
+      "group": "default",
+      "name": "Home entry is the active entry on load",
+      "pass": true,
+      "evidence": ""
     },
     {
       "group": "default",
       "name": "Recently observed tab opens its view",
       "pass": true,
       "evidence": "recent visible=true, list visible=false"
+    },
+    {
+      "group": "default",
+      "name": "Recently observed: infraspecies find shows the actual identification as a qualification",
+      "pass": true,
+      "evidence": "pills=[\"Identified as Carolina Northern Flying Squirrel (Glaucomys sabrinus coloratus)\"]"
+    },
+    {
+      "group": "default",
+      "name": "Recently observed (mobile): qualification pill still renders",
+      "pass": true,
+      "evidence": ""
     },
     {
       "group": "default",
@@ -86,10 +104,64 @@
       "evidence": "unobserved-species:view-ok; recently-observed:view-ok; saved-targets:view-ok; information:view-ok; area-map:view-ok"
     },
     {
+      "group": "navigation",
+      "name": "header bar labels in exact order: Home, Map, Find a species, Information",
+      "pass": true,
+      "evidence": "Home | Map | Find a species | Information"
+    },
+    {
+      "group": "navigation",
+      "name": "Home is the active entry and the list view is shown",
+      "pass": true,
+      "evidence": "{\"active\":true,\"othersActive\":false}"
+    },
+    {
+      "group": "navigation",
+      "name": "Map entry opens the map view",
+      "pass": true,
+      "evidence": ""
+    },
+    {
+      "group": "navigation",
+      "name": "Information entry opens the information view",
+      "pass": true,
+      "evidence": ""
+    },
+    {
+      "group": "navigation",
+      "name": "Find a species entry opens the find view",
+      "pass": true,
+      "evidence": ""
+    },
+    {
+      "group": "navigation",
+      "name": "Recently observed keeps its tab behavior; Home returns to the list view, active",
+      "pass": true,
+      "evidence": "recentOk=true, homeBack=true, homeActive=true"
+    },
+    {
+      "group": "navigation",
+      "name": "Targets tab still shows the shared list view plus its targets section",
+      "pass": true,
+      "evidence": ""
+    },
+    {
+      "group": "navigation",
+      "name": "mobile: all four entries visible within the viewport; no horizontal overflow",
+      "pass": true,
+      "evidence": "[{\"id\":\"unobserved-species\",\"left\":44,\"right\":98,\"display\":\"block\"},{\"id\":\"area-map\",\"left\":102,\"right\":147,\"display\":\"block\"},{\"id\":\"find-a-species\",\"left\":151,\"right\":255,\"display\":\"block\"},{\"id\":\"information\",\"left\":259,\"right\":346,\"display\":\"block\"}]"
+    },
+    {
+      "group": "navigation",
+      "name": "mobile: utility bar remains in ordinary document flow (position static)",
+      "pass": true,
+      "evidence": "position=static"
+    },
+    {
       "group": "shell",
       "name": "saved-layout reorder changes actual tab order",
       "pass": true,
-      "evidence": "saved-targets, recently-observed, unobserved-species"
+      "evidence": "tabs=saved-targets, recently-observed; nav=unobserved-species, area-map, find-a-species, information"
     },
     {
       "group": "shell",
@@ -113,7 +185,7 @@
       "group": "responsive",
       "name": "mobile 390x844: layout renders, tabs present",
       "pass": true,
-      "evidence": "scrollWidth=390, tabs=unobserved-species:17-142 recently-observed:146-257 saved-targets:261-373"
+      "evidence": "scrollWidth=390, tabs=recently-observed:17-193 saved-targets:197-373"
     },
     {
       "group": "shell",
@@ -201,6 +273,30 @@
     },
     {
       "group": "theme",
+      "name": "Prevernal day (sun rule): robin artwork, day tokens, toggle shown (D5)",
+      "pass": true,
+      "evidence": "{\"season\":\"prevernal\",\"period\":\"day\",\"img\":\"backgrounds/twin-cities/prevernal/day.webp\",\"layerVisible\":true,\"controlHidden\":false,\"fade\":\"rgb(195, 213, 234)\",\"seasonName\":\"Early Prevernal\"}"
+    },
+    {
+      "group": "theme",
+      "name": "Prevernal control aria-labels name the manifest animals",
+      "pass": true,
+      "evidence": "{\"day\":\"Sunrise background (American Robin)\",\"night\":\"Moonrise background (American Woodcock)\"}"
+    },
+    {
+      "group": "theme",
+      "name": "Prevernal day x dark appearance: dark Prevernal palette applied",
+      "pass": true,
+      "evidence": "fade=rgb(51, 70, 94), --surface=#1d2f40"
+    },
+    {
+      "group": "theme",
+      "name": "Prevernal night (sun rule, after sunset): woodcock artwork, toggle shown (D5)",
+      "pass": true,
+      "evidence": "{\"season\":\"prevernal\",\"period\":\"night\",\"img\":\"backgrounds/twin-cities/prevernal/night.webp\",\"layerVisible\":true,\"controlHidden\":false,\"fade\":\"rgb(174, 191, 216)\",\"seasonName\":\"Early Prevernal\"}"
+    },
+    {
+      "group": "theme",
       "name": "Estival (unpopulated): neutral fallback, no banner, no control",
       "pass": true,
       "evidence": "{\"season\":null,\"period\":null,\"img\":null,\"layerVisible\":false,\"controlHidden\":true,\"fade\":\"rgb(247, 245, 239)\",\"seasonName\":\"Mid Estival\"}"
@@ -215,7 +311,7 @@
       "group": "theme",
       "name": "season boundaries: panel season and banner season agree (Feb 28/29, Mar 1, May 1, Jun 15, Aug 15, Sep 15, Nov 30, Dec 1)",
       "pass": true,
-      "evidence": "2027-02-28:Late Hibernal->hibernal; 2028-02-29:Late Hibernal->hibernal; 2026-03-01:Early Prevernal->null; 2026-05-01:Early Vernal->null; 2026-06-15:Early Estival->null; 2026-08-15:Early Serotinal->null; 2026-09-15:Early Autumnal->autumnal; 2026-11-30:Late Autumnal->autumnal; 2026-12-01:Early Hibernal->hibernal"
+      "evidence": "2027-02-28:Late Hibernal->hibernal; 2028-02-29:Late Hibernal->hibernal; 2026-03-01:Early Prevernal->prevernal; 2026-05-01:Early Vernal->null; 2026-06-15:Early Estival->null; 2026-08-15:Early Serotinal->null; 2026-09-15:Early Autumnal->autumnal; 2026-11-30:Late Autumnal->autumnal; 2026-12-01:Early Hibernal->hibernal"
     },
     {
       "group": "theme",
@@ -275,7 +371,7 @@
       "group": "theme",
       "name": "mobile Autumnal day: banner + control within viewport",
       "pass": true,
-      "evidence": "{\"hidden\":false,\"left\":53,\"right\":337,\"iw\":390}"
+      "evidence": "{\"hidden\":false,\"left\":51,\"right\":218,\"iw\":390}"
     },
     {
       "group": "theme",
@@ -288,6 +384,150 @@
       "name": "blank installation requests no backgrounds/ asset",
       "pass": true,
       "evidence": "(none)"
+    },
+    {
+      "group": "dashboard",
+      "name": "desktop: four dashboard cards in one row, ordered count | map | season | weather",
+      "pass": true,
+      "evidence": "{\"count\":\"99,71 207x214\",\"map\":\"318,71 324x417\",\"season\":\"655,71 262x315\",\"weather\":\"929,71 252x249\"}"
+    },
+    {
+      "group": "dashboard",
+      "name": "dynamic tokens applied at runtime (autumnal day light card surface) and count card is opaque",
+      "pass": true,
+      "evidence": "--surface=#fffdf4, count card bg=rgb(255, 253, 244)"
+    },
+    {
+      "group": "dashboard",
+      "name": "map card: search area in one uniform anchor-derived fill; anchor + star; neighbours; state outlines; legend",
+      "pass": true,
+      "evidence": "{\"anchorKey\":\"Ramsey, MN\",\"anchorHex\":\"#17573a\",\"fills\":[\"#17573a\"],\"uniformAnchorFill\":true,\"anchorPaths\":1,\"star\":true,\"neighbors\":129,\"statePaths\":7,\"legend\":4,\"legendText\":\" ★Anchor county (Ramsey) Search area (35 counties) Other counties State boundary \",\"title\":\"Home Base - 35 Counties\"}"
+    },
+    {
+      "group": "dashboard",
+      "name": "season/weather cards Unobserved-only; count and map cards on all views",
+      "pass": true,
+      "evidence": "information: season hidden count/map shown; area-map: season hidden count/map shown; find-a-species: season hidden count/map shown"
+    },
+    {
+      "group": "dashboard",
+      "name": "utility bar in document flow at the page end (not fixed), card surface/radius, content-width aligned; groups present; banner toggle shown in a populated season",
+      "pass": true,
+      "evidence": "{\"position\":\"static\",\"hasTheme\":true,\"hasZoom\":true,\"bgHidden\":false,\"afterFooter\":true,\"left\":72,\"right\":1208,\"heroLeft\":72,\"heroRight\":1208,\"bg\":\"rgb(255, 253, 244)\",\"radius\":\"12px\",\"cardBg\":\"rgb(255, 253, 244)\"}"
+    },
+    {
+      "group": "dashboard",
+      "name": "utility bar fully reachable at the end of the page (full scroll)",
+      "pass": true,
+      "evidence": "{\"top\":712,\"bottom\":778,\"vh\":800}"
+    },
+    {
+      "group": "dashboard",
+      "name": "zoom from the utility bar applies and persists across reload",
+      "pass": true,
+      "evidence": "{\"zoom\":\"1.5\",\"stored\":\"150\",\"afterReload\":\"1.5\"}"
+    },
+    {
+      "group": "dashboard",
+      "name": "desktop: filters beside results (two-column)",
+      "pass": true,
+      "evidence": "filters 72-372 vs list 388-1208"
+    },
+    {
+      "group": "dashboard",
+      "name": "mobile: cards stack in exact order count, map, season, weather; search below the dashboard",
+      "pass": true,
+      "evidence": "{\"count\":41,\"map\":402,\"season\":819,\"weather\":1108,\"filters\":1481}"
+    },
+    {
+      "group": "dashboard",
+      "name": "mobile: utility bar in document flow at the page end, fully visible at full scroll (390x844)",
+      "pass": true,
+      "evidence": "{\"position\":\"static\",\"afterFooter\":true,\"top\":724,\"bottom\":830,\"vh\":844}"
+    },
+    {
+      "group": "refinements",
+      "name": "weather: strip retired; +6h pill shows the rainy fixture hour with a symbol; +12h fair hour without",
+      "pass": true,
+      "evidence": "{\"strip\":false,\"stripChips\":0,\"pills\":[{\"offset\":\"6\",\"kind\":\"rain\",\"hasIcon\":true,\"text\":\"+6hPrecipitation expected2 PM44°\"},{\"offset\":\"12\",\"kind\":null,\"hasIcon\":false,\"text\":\"+12h8 PM35°\"}],\"clock\":\"8:00 AM CST\",\"now\":\"34°F · Partly cloudy\"}"
+    },
+    {
+      "group": "refinements",
+      "name": "weather: clock shows the anchor timezone time for the stubbed instant",
+      "pass": true,
+      "evidence": "{\"clock\":\"8:00 AM CST\",\"now\":\"34°F · Partly cloudy\"}"
+    },
+    {
+      "group": "refinements",
+      "name": "season: abbreviated date centred in the wheel; old line gone; name/next/track unchanged",
+      "pass": true,
+      "evidence": "{\"ringDate\":\"Nov 30\",\"oldLine\":false,\"name\":\"Late Autumnal\",\"next\":\"Hibernal is around the corner · begins December 1\",\"trackSegs\":6}"
+    },
+    {
+      "group": "refinements",
+      "name": "pills: four status pills stacked vertically beneath the count card; header navigation unmoved",
+      "pass": true,
+      "evidence": "{\"cardBottom\":285,\"cardLeft\":99,\"items\":[{\"top\":345,\"left\":99},{\"top\":380,\"left\":99},{\"top\":415,\"left\":99},{\"top\":450,\"left\":99}],\"navAfterSync\":true}"
+    },
+    {
+      "group": "refinements",
+      "name": "pills: tab row unchanged (Recently observed and Targets, in order)",
+      "pass": true,
+      "evidence": "recently-observed, saved-targets"
+    },
+    {
+      "group": "refinements",
+      "name": "sync: control tops the stack, enlarged, showing its up-to-date state after load",
+      "pass": true,
+      "evidence": "{\"inStack\":true,\"inNav\":false,\"top\":295,\"chipTop\":345,\"fontSize\":14.5,\"height\":44,\"text\":\"✓ Up to date\",\"upToDate\":true,\"disabled\":false}"
+    },
+    {
+      "group": "refinements",
+      "name": "sync: clicking the stacked control engages the syncing state",
+      "pass": true,
+      "evidence": "{\"engaged\":true,\"text\":\"↻ Syncing…\"}"
+    },
+    {
+      "group": "refinements",
+      "name": "weather: high-wind hour and post-midnight snow hour carry their symbols",
+      "pass": true,
+      "evidence": "[{\"kind\":\"wind\",\"text\":\"+6hHigh wind expected8 PM38°\"},{\"kind\":\"snow\",\"text\":\"+12hSnow expected2 AM27°\"}]"
+    },
+    {
+      "group": "refinements",
+      "name": "mobile: status pills stack beneath the full-width count card",
+      "pass": true,
+      "evidence": "{\"cardBottom\":198,\"cardLeft\":39,\"items\":[{\"top\":258,\"left\":39},{\"top\":293,\"left\":39},{\"top\":328,\"left\":39},{\"top\":363,\"left\":39}]}"
+    },
+    {
+      "group": "dashboard",
+      "name": "dynamic tokens: dark appearance resolves the dark variant of the active banner palette",
+      "pass": true,
+      "evidence": "--surface=#1f2f26"
+    },
+    {
+      "group": "dashboard",
+      "name": "utility bar follows the dark card surface token",
+      "pass": true,
+      "evidence": "{\"bar\":\"rgb(31, 47, 38)\",\"card\":\"rgb(31, 47, 38)\"}"
+    },
+    {
+      "group": "dashboard",
+      "name": "neutral fallback: fallback palette applied; utility bar present; banner toggle hidden (D5)",
+      "pass": true,
+      "evidence": "{\"surface\":\"#fffefa\",\"barVisible\":true,\"bgHidden\":true}"
+    },
+    {
+      "group": "dashboard",
+      "name": "neutral fallback dark: dark fallback palette applied",
+      "pass": true,
+      "evidence": "--surface=#14232e"
+    },
+    {
+      "group": "dashboard",
+      "name": "D4: missing geometry keeps the card with a clear placeholder (no broken graphic)",
+      "pass": true,
+      "evidence": "{\"text\":\"Home Base - 35 CountiesTwin Cities Search Area Map not currently available The county geometry for this area has not been prepared yet, so the map cannot be drawn. Additional preparation or configurat\",\"height\":301,\"hasSvg\":false,\"hasPlaceholder\":true}"
     }
   ]
 }

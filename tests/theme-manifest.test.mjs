@@ -1,7 +1,7 @@
 /* Stage 2A aesthetic integration, M2 - the theme manifest resolver.
  *
  * src/theme-manifest.js is pure data + a pure resolver: these tests
- * pin the populated slots to the four approved banner assets (paths
+ * pin the populated slots to the six approved banner assets (paths
  * per the integration plan §4.2), the unpopulated slots and
  * unregistered collections to the neutral fallback, the geographic
  * profile -> collection mapping, and the token tables' shape (light
@@ -12,6 +12,8 @@ import assert from 'node:assert/strict';
 import { THEME_COLLECTIONS, THEME_FALLBACK, THEME_SEASON_KEYS, collectionForProfile, resolveTheme } from '../src/theme-manifest.js';
 
 const POPULATED = [
+  ['Prevernal', 'day', 'backgrounds/twin-cities/prevernal/day.webp', 'American Robin'],
+  ['Prevernal', 'night', 'backgrounds/twin-cities/prevernal/night.webp', 'American Woodcock'],
   ['Autumnal', 'day', 'backgrounds/twin-cities/autumnal/day.webp', 'Trumpeter Swan'],
   ['Autumnal', 'night', 'backgrounds/twin-cities/autumnal/night.webp', 'American Beaver'],
   ['Hibernal', 'day', 'backgrounds/twin-cities/hibernal/day.webp', 'Fisher'],
@@ -31,14 +33,14 @@ test('manifest: populated slots resolve to the approved assets and animals', () 
 });
 
 test('manifest: season names match case-insensitively; unknown periods resolve as day', () => {
-  assert.equal(resolveTheme('twin-cities', 'AUTUMNAL', 'day').asset, POPULATED[0][2]);
-  assert.equal(resolveTheme('twin-cities', 'hibernal', 'night').asset, POPULATED[3][2]);
+  assert.equal(resolveTheme('twin-cities', 'AUTUMNAL', 'day').asset, POPULATED[2][2]);
+  assert.equal(resolveTheme('twin-cities', 'hibernal', 'night').asset, POPULATED[5][2]);
   assert.equal(resolveTheme('twin-cities', 'Autumnal', undefined).period, 'day');
   assert.equal(resolveTheme('twin-cities', 'Autumnal', 'dusk').period, 'day');
 });
 
 test('manifest: unpopulated seasons resolve to the neutral fallback, never borrowed artwork', () => {
-  for (const season of ['Prevernal', 'Vernal', 'Estival', 'Serotinal']) {
+  for (const season of ['Vernal', 'Estival', 'Serotinal']) {
     for (const period of ['day', 'night']) {
       const r = resolveTheme('twin-cities', season, period);
       assert.equal(r.fallback, true, `${season}/${period} must fall back`);

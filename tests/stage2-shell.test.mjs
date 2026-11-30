@@ -11,8 +11,13 @@
  * contract (data-feature-entry attributes; no hard-coded mappings).
  *
  * The eight acceptance points from the review:
- *   1. Existing tab and pill entry points render in their original
- *      order.
+ *   1. Existing tab and pill entry points render in their established
+ *      order. (The established order itself changed under the
+ *      owner-authorized header navigation change, 2026-11-30: the
+ *      header bar reads Home, Map, Find a species, Information, and
+ *      the tab row holds Recently observed and Targets. Tests 1/1b
+ *      assert the current order; the mechanism - order comes from
+ *      the registry + saved layout alone - is unchanged.)
  *   2. Changing saved layout order changes the actual shell
  *      entry-point order.
  *   3. Disabling a feature removes its entry point.
@@ -89,25 +94,30 @@ class FakeElement {
   }
 }
 
-// A fake homepage mirroring index.html: a hero-actions row (Sync button
-// plus the three pill entry points, in page order), a tab nav (the
-// three tab entry points, in page order), and the six view sections,
-// each tagged data-feature-view with its owning feature ids exactly as
-// in index.html. The view sections matter since the Phase 1 safeguard:
+// A fake homepage mirroring index.html: the header navigation bar
+// (the four page entry points - Home, Map, Find a species, Information
+// - in page order; returned as `actions`, the name the shell tests
+// have always used for the header entry container), a tab nav (the
+// two remaining tab entry points, Recently observed and Targets, in
+// page order), and the six view sections, each tagged
+// data-feature-view with its owning feature ids exactly as in
+// index.html. The view sections matter since the Phase 1 safeguard:
 // applyShellEntries verifies every declared view against the tagged
 // elements present in the page, so a stand-in page without them would
-// (correctly) hide everything.
+// (correctly) hide everything. (Structure updated for the
+// owner-authorized header navigation change, 2026-11-30: previously
+// the header held a hero-actions row of the three pills and the tab
+// nav held all three tabs.)
 function fakeHomepage() {
   const root = new FakeElement('div');
-  const actions = new FakeElement('div');
-  actions.appendChild(new FakeElement('button')); // Sync now: not a feature entry point
-  for (const id of ['find-a-species', 'information', 'area-map']) {
+  const actions = new FakeElement('nav');
+  for (const id of ['unobserved-species', 'area-map', 'find-a-species', 'information']) {
     const b = new FakeElement('button');
     b.setAttribute(ENTRY_ATTRIBUTE, id);
     actions.appendChild(b);
   }
   const nav = new FakeElement('nav');
-  for (const id of ['unobserved-species', 'recently-observed', 'saved-targets']) {
+  for (const id of ['recently-observed', 'saved-targets']) {
     const b = new FakeElement('button');
     b.setAttribute(ENTRY_ATTRIBUTE, id);
     nav.appendChild(b);
@@ -140,31 +150,34 @@ const entryEl = (root, id) => root.querySelectorAll(`[${ENTRY_ATTRIBUTE}]`)
 
 // --- 1. Original order --------------------------------------------------------
 
-test('shell 1: existing tab and pill entry points render in their original order', () => {
+test('shell 1: entry points render in the authorized navigation order', () => {
   const registry = createFeatureRegistry();
   const entries = shellEntries(buildDefaultLayout(registry), registry, configuredContext());
   assert.deepEqual(entries.filter(e => e.surface === 'tab').map(e => e.featureId),
     ['unobserved-species', 'recently-observed', 'saved-targets']);
   assert.deepEqual(entries.filter(e => e.surface === 'pill').map(e => e.featureId),
-    ['find-a-species', 'information', 'area-map']);
+    ['area-map', 'find-a-species', 'information']);
   const { root, actions, nav } = fakeHomepage();
   const summary = applyShellEntries(root, entries);
-  assert.deepEqual(entryOrder(nav), ['unobserved-species', 'recently-observed', 'saved-targets']);
-  assert.deepEqual(entryOrder(actions), ['find-a-species', 'information', 'area-map']);
+  // The header navigation bar: Home, Map, Find a species, Information.
+  assert.deepEqual(entryOrder(actions), ['unobserved-species', 'area-map', 'find-a-species', 'information']);
+  // The tab row keeps Recently observed and Targets, in that order.
+  assert.deepEqual(entryOrder(nav), ['recently-observed', 'saved-targets']);
   assert.deepEqual(summary.presented, registry.ids());
   assert.deepEqual(summary.hidden, []);
   for (const el of root.querySelectorAll(`[${ENTRY_ATTRIBUTE}]`)) assert.equal(el.style.display, '');
-  // The non-entry Sync button is never moved or hidden by the shell.
-  assert.equal(actions.children[0].getAttribute(ENTRY_ATTRIBUTE), null);
 });
 
-test('shell 1b: the real markup carries the generic contract in the original order', async () => {
+test('shell 1b: the real markup carries the generic contract in the navigation order', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const entriesIn = fragment => [...fragment.matchAll(/data-feature-entry="([^"]+)"/g)].map(m => m[1]);
-  const navFragment = html.slice(html.indexOf('<nav class="tabs"'), html.indexOf('</nav>'));
-  const actionsFragment = html.slice(html.indexOf('hero-actions'), html.indexOf('sync-meta'));
-  assert.deepEqual(entriesIn(navFragment), ['unobserved-species', 'recently-observed', 'saved-targets']);
-  assert.deepEqual(entriesIn(actionsFragment), ['find-a-species', 'information', 'area-map']);
+  const navFragment = html.slice(html.indexOf('<nav class="tabs"'), html.indexOf('</nav>', html.indexOf('<nav class="tabs"')));
+  // Fragment boundary: the header navigation bar is a nav element of
+  // its own inside the header (it replaced the hero-actions row in
+  // the 2026-11-30 navigation change).
+  const actionsFragment = html.slice(html.indexOf('<nav class="header-nav"'), html.indexOf('</nav>', html.indexOf('<nav class="header-nav"')));
+  assert.deepEqual(entriesIn(navFragment), ['recently-observed', 'saved-targets']);
+  assert.deepEqual(entriesIn(actionsFragment), ['unobserved-species', 'area-map', 'find-a-species', 'information']);
   // Every view a built-in feature declares is tagged as that feature's
   // view in the markup (a view may serve two features, as list-view
   // serves Unobserved and Targets).
@@ -190,17 +203,19 @@ test('shell 1b: the real markup carries the generic contract in the original ord
 test('shell 2: changing saved layout order changes the actual entry-point order', () => {
   const registry = createFeatureRegistry();
   const layout = buildDefaultLayout(registry);
-  layout.features = layout.features.map(f =>
-    f.featureId === 'saved-targets' ? { ...f, order: 0 }
-    : f.featureId === 'unobserved-species' ? { ...f, order: 2 }
-    : f.featureId === 'area-map' ? { ...f, order: 3 }
-    : f.featureId === 'find-a-species' ? { ...f, order: 5 }
-    : f);
+  // Every feature's order is pinned explicitly, so the expected
+  // sequence does not depend on the registry's default order values
+  // (which changed under the 2026-11-30 navigation reorder).
+  const explicit = { 'saved-targets': 0, 'recently-observed': 1, 'unobserved-species': 2, 'area-map': 3, 'information': 4, 'find-a-species': 5 };
+  layout.features = layout.features.map(f => ({ ...f, order: explicit[f.featureId] }));
   const entries = shellEntries(layout, registry, configuredContext());
   const { root, actions, nav } = fakeHomepage();
   applyShellEntries(root, entries);
-  assert.deepEqual(entryOrder(nav), ['saved-targets', 'recently-observed', 'unobserved-species']);
-  assert.deepEqual(entryOrder(actions), ['area-map', 'information', 'find-a-species']);
+  // Each container re-sequences its own entry points into saved
+  // layout order: the tab row reverses, and inside the header
+  // navigation bar Information now precedes Find a species.
+  assert.deepEqual(entryOrder(nav), ['saved-targets', 'recently-observed']);
+  assert.deepEqual(entryOrder(actions), ['unobserved-species', 'area-map', 'information', 'find-a-species']);
 });
 
 // --- 3. Disabled features lose their entry point ------------------------------
@@ -215,7 +230,7 @@ test('shell 3: disabling a feature removes its entry point and blocks opening', 
   assert.equal(entryEl(root, 'find-a-species').style.display, 'none');
   assert.ok(!summary.presented.includes('find-a-species'));
   assert.ok(summary.hidden.includes('find-a-species'));
-  assert.deepEqual(entryOrder(actions).filter(id => id !== 'find-a-species'), ['information', 'area-map']);
+  assert.deepEqual(entryOrder(actions).filter(id => id !== 'find-a-species'), ['unobserved-species', 'area-map', 'information']);
   assert.deepEqual(resolveOpen(entries, 'find-a-species'), { ok: false, reason: 'not-in-plan', featureId: 'find-a-species' });
 });
 
@@ -267,7 +282,7 @@ test('shell 5: a newly registered feature is added and enabled with no shell cha
   const summary = applyShellEntries(root, entries);
   assert.ok(summary.presented.includes('field-journal'));
   assert.equal(btn.style.display, '');
-  assert.deepEqual(entryOrder(actions), ['find-a-species', 'information', 'area-map', 'field-journal']);
+  assert.deepEqual(entryOrder(actions), ['unobserved-species', 'area-map', 'find-a-species', 'information', 'field-journal']);
   // Proof no mapping was added anywhere: the shell source names no
   // feature at all - not the new one, not any built-in.
   const shell = await readFile(new URL('../src/shell.js', import.meta.url), 'utf8');
