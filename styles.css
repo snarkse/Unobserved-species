@@ -56,8 +56,10 @@ h2{font-size:30px}
 @media(max-width:900px){.hero-top{grid-template-columns:1fr}.hero-panel{max-width:520px}}
 @media(max-width:760px){.app-shell{padding:14px 12px}.species-row{grid-template-columns:64px minmax(0,1fr) auto;gap:11px;padding:12px}.species-photo{width:64px;height:64px}.species-name{font-size:15px}.season-name{font-size:27px}.weather-now{font-size:17px}}
 
-/* Season/weather panel shows only on the main (Unobserved) page */
-.hero-top.panel-hidden{grid-template-columns:minmax(0,1fr)}
+/* Season/weather panel shows only on the main (Unobserved) page.
+   (The .hero-top.panel-hidden rule that once paired with this note
+   was retired in Phase 2: the panel's visibility is now the Home
+   dashboard region's, owned by the activation state in src/app.js.) */
 
 /* ===== Condensed header, display options, dark mode (2026-11-29) ===== */
 .hero{padding:22px 26px 16px}
@@ -168,27 +170,21 @@ html[data-banner-season="hibernal"][data-banner-period="night"]{--active-fade:va
 .blank-steps li{margin:6px 0}
 
 /* ===== Seasonal banner layer and header over artwork (M4) =====
-   The banner layer and the app shell share one grid cell: the artwork
-   sits at the page top at natural proportions, the header cluster
-   overlays its upper region, and the fade band below the artwork
-   grades from the artwork's bottom-edge tone into the fade colour,
-   which then becomes the page background. The layer exists only while
-   src/seasonal-theme.js has resolved a populated banner state
-   (data-banner-season on <html>); otherwise the page is exactly the
-   baseline layout. The banner backs the persistent header on every
-   view - it is a header region, never a full-page background. */
-.page-stack{display:grid}
-.page-stack>*{grid-area:1/1}
-.banner-layer{display:none;align-self:start;width:100%}
-html[data-banner-season] .banner-layer{display:block}
+   The layer exists only while src/seasonal-theme.js has resolved a
+   populated banner state (data-banner-season on <html>); otherwise
+   the page is exactly the baseline layout. The banner backs the
+   persistent header on every view - it is a header region, never a
+   full-page background.
+   PHASE 2 (2026-11-30): the tall full-width banner presentation is
+   retired. The layer now lives inside the compact masthead (see the
+   Phase 2 section at the end of this file), where the artwork is
+   cropped with object-fit: cover at per-banner focal positions; the
+   page-stack overlay grid, the fade band, and the tall hero
+   min-height that belonged to the old presentation are gone. The
+   page background still becomes the active fade colour in a banner
+   state. */
 html[data-banner-season] body{background:var(--active-fade)}
-.banner-img{display:block;width:100%;height:auto}
-.fade-band{background:linear-gradient(var(--active-fade-band),var(--active-fade))}
-html[data-banner-period="day"] .fade-band{height:min(42vw,560px)}
-html[data-banner-period="night"] .fade-band{height:min(18vw,260px)}
 .app-shell{position:relative;z-index:1}
-html[data-banner-season] .app-shell{padding-top:clamp(18px,3.75vw,60px)}
-html[data-banner-season] .hero{background:transparent;border-color:transparent;box-shadow:none;min-height:min(66.67vw,860px)}
 /* Translucent header bubbles over the artwork (the season/weather
    panel keeps its own untinted treatment; the Sync button keeps its
    state colours - neither follows the banner tint) */
@@ -360,6 +356,8 @@ html[data-theme="dark"] .geo-swatch-state{border-top-color:#d8cfb4}
       an inclement-weather symbol beside the hour only when that
       hour is inclement, and a clock showing the current time in the
       Anchor County's timezone (resolved from the active profile).
+      (Phase 2, 2026-11-30: the two pills were themselves replaced
+      by one natural-language outlook - see the Phase 2 section.)
    3. The season wheel's date moves into the wheel's centre in
       abbreviated form ("Nov 15"); the old below-wheel date line is
       removed, so its .season-date rules above are now inert, like
@@ -373,10 +371,9 @@ html[data-theme="dark"] .geo-swatch-state{border-top-color:#d8cfb4}
 @media(max-width:1080px){.count-column{flex:1 1 calc(50% - 6px)}}
 @media(max-width:760px){.count-column{flex:1 1 auto;width:100%}}
 .weather-clock{font-size:12.5px;font-weight:700;color:var(--text-2);font-variant-numeric:tabular-nums}
-.weather-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.weather-pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;padding:5px 9px;border-radius:999px;background:var(--chip-bg);border:1px solid var(--border);color:var(--text-2)}
-.wx-pill-offset{font-size:10px;font-weight:700;letter-spacing:.05em;color:var(--muted)}
-.wx-pill-icon{flex:0 0 auto}
+/* The forecast-pill rules that stood here were retired in Phase 2
+   with the pills themselves; the weather outlook that replaced them
+   is styled in the Phase 2 section at the end of this file. */
 .season-ring .ring-date{font-family:'DM Sans',system-ui,sans-serif;font-size:15.5px;font-weight:700;fill:var(--pool)}
 
 /* ===== Header navigation bar (2026-11-30, owner-authorized) =====
@@ -407,3 +404,120 @@ html[data-banner-season] .nav-entry.active{background:var(--active-header-accent
    actual infraspecies identification beside its parent species entry.
    Chip tokens, so it follows the runtime theme in both appearances. */
 .id-pill{background:var(--chip-bg);color:var(--text-2);border:1px solid var(--chip-border)}
+
+/* ===== Phase 2: compact masthead, Home dashboard region, page-size
+   selector, weather outlook (owner-approved, 2026-11-30) =====
+   The header is now a compact masthead in the approved mockup's
+   composition: a short, wide strip carrying the EXISTING seasonal
+   banner artwork (cropped, never stretched), with the application
+   title and geographic identity integrated into it, and the four
+   navigation entries directly beneath. The four dashboard cards
+   (count, county-area map, season, weather) live in the Home
+   dashboard region below the header - Home-page content, removed
+   from flow on the Discover, Information, and Map pages. */
+
+/* The header shell itself carries no surface any more: the masthead
+   strip and the navigation bar are the header. */
+.hero{background:transparent;border:0;box-shadow:none;border-radius:0;padding:0}
+.masthead{position:relative;height:clamp(108px,12.5vw,150px);border-radius:20px;overflow:hidden;background:var(--surface-2);border:1px solid var(--border)}
+.masthead .banner-layer{display:none;position:absolute;inset:0}
+html[data-banner-season] .masthead .banner-layer{display:block}
+.masthead .banner-img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%}
+/* Per-banner focal positions (Phase 2 masthead fix, 2026-11-30):
+   re-tuned animal-first at the owner's direction, so each populated
+   slot's spotlight animal (the toggle animal named in
+   src/theme-manifest.js) sits inside the masthead's short crop. The
+   crop shows about a fifth of the 1920x1280 artwork's height at
+   desktop width, so the ground-level animals and the treeline band
+   are mutually exclusive in the day and night shoreline scenes: the
+   animal wins, and the crop drops to the lake surface and shoreline.
+   Where a moon shared the frame with a ground-level animal
+   (autumnal night, prevernal night), the moon is the element lost.
+   Hibernal night's owl flies mid-frame, so owl and moon coexist.
+   Prevernal day is centred on the two flying American Robins; the
+   perched robin at the artwork's bottom-left corner cannot share
+   the strip with them. The image-to-palette associations are
+   unchanged - only the crop position differs. */
+html[data-banner-season="autumnal"][data-banner-period="day"] .masthead .banner-img{object-position:50% 96%}
+html[data-banner-season="autumnal"][data-banner-period="night"] .masthead .banner-img{object-position:50% 100%}
+html[data-banner-season="hibernal"][data-banner-period="day"] .masthead .banner-img{object-position:50% 96%}
+html[data-banner-season="hibernal"][data-banner-period="night"] .masthead .banner-img{object-position:50% 50%}
+html[data-banner-season="prevernal"][data-banner-period="day"] .masthead .banner-img{object-position:50% 37%}
+html[data-banner-season="prevernal"][data-banner-period="night"] .masthead .banner-img{object-position:50% 100%}
+.masthead-text{position:absolute;left:20px;bottom:14px;max-width:min(78%,560px)}
+html[data-banner-season] .masthead-text{background:var(--active-bubble);backdrop-filter:blur(4px);border-radius:14px;padding:9px 15px 11px}
+.app-title{font:400 clamp(25px,3.2vw,37px)/1.05 'DM Serif Display',Georgia,serif;color:var(--heading);letter-spacing:-.01em}
+html[data-banner-season] .app-title{color:var(--active-header-accent)}
+.app-subtitle{font-size:10.5px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.header-nav{margin-top:12px}
+
+/* The Home dashboard region: the four-card row keeps its established
+   composition (the .hero-top rules above), now as Home-page content
+   under the masthead instead of shared header furniture. */
+.home-dashboard{margin-top:14px}
+.home-dashboard .hero-top{margin:0}
+
+/* Page-size selector (Phase 2 §5): replaces the fixed "20 per page"
+   label, styled to sit with the list heading in both appearances. */
+.page-size{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--faint)}
+.page-size select{height:34px;border:1px solid var(--field-border);border-radius:9px;background:var(--field-bg);color:var(--ink);padding:0 8px;font:600 12.5px 'DM Sans',sans-serif;cursor:pointer}
+
+/* Weather outlook (Phase 2 §6): one status phrase plus one sentence,
+   with a small symbol where the outlook has one. */
+.weather-outlook{margin-top:10px;border-top:1px solid var(--border);padding-top:9px}
+.weather-outlook:empty{display:none}
+.wx-outlook-status{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:700;color:var(--pool)}
+.wx-outlook-status .wx-outlook-icon{flex:0 0 auto}
+.wx-outlook-text{margin:3px 0 0;font-size:12.5px;line-height:1.45;color:var(--text-2)}
+
+@media(max-width:760px){
+  .masthead{height:104px;border-radius:16px}
+  .masthead-text{left:12px;bottom:10px;max-width:88%}
+  html[data-banner-season] .masthead-text{padding:7px 11px 9px}
+  .app-title{font-size:23px}
+  .app-subtitle{font-size:9px;letter-spacing:.12em}
+  .home-dashboard{margin-top:12px}
+}
+
+/* ===== Mobile Home compaction (owner-approved, 2026-11-30) =====
+   Two mobile-only changes to the Home dashboard; desktop rendering
+   is untouched by both.
+   1. Option A - the county-area map card becomes a compact strip:
+      heading and subtitle on one line, the county SVG at a fixed
+      short height, and the legend condensed to one line carrying
+      only the anchor-county and search-area entries (the "Other
+      counties" and "State boundary" entries are dropped at this
+      width; the full legend remains on desktop and on the Map and
+      Information pages).
+   2. A2 - the count column's pills stack collapses: the Sync button
+      stays fully visible (it also carries the sync STATE in its own
+      label and colour), while the three context chips and the Last
+      sync line fold into a one-line summary row - the Last sync
+      text, mirrored verbatim from #sync-meta by setSyncMeta() in
+      src/app.js - plus a Details button. Collapsed is the default
+      on every mobile load; nothing is stored. When collapsed the
+      detail stack is display:none, so it is out of the accessibility
+      tree as well as off screen; when expanded, the summary text
+      pill hides itself so the Last sync line is not shown twice.
+   The two default rules below keep desktop (and any wider layout)
+   byte-for-byte the previous rendering: the summary row never
+   renders, and .pills-details is display:contents so the stack
+   lays out exactly as it did before the wrapper existed. */
+.pills-summary{display:none}
+.pills-details{display:contents}
+@media(max-width:760px){
+  .geo-map-card{min-height:0;padding:8px 12px}
+  .geo-head{margin-bottom:2px;display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+  .geo-title{font-size:15.5px}
+  .geo-sub{font-size:10.5px;margin:0}
+  .geo-svg{height:78px;width:auto;max-width:100%;margin:2px auto 0}
+  .geo-legend{display:flex;flex-wrap:nowrap;gap:14px;margin-top:5px;font-size:10.5px}
+  .geo-legend li:nth-child(3),.geo-legend li:nth-child(4){display:none}
+  .geo-legend .geo-swatch{width:12px;height:12px}
+  .pills-summary{display:flex;align-items:center;gap:8px;max-width:100%}
+  .pills-summary-text{display:inline-block;font-size:11px;font-weight:600;color:var(--text-2);background:var(--chip-bg);border:1px solid var(--chip-border);border-radius:999px;padding:7px 11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pills-toggle{flex:0 0 auto;min-height:40px;padding:9px 16px;border-radius:999px;border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--btn-text,var(--text));font:600 12.5px 'DM Sans',sans-serif;cursor:pointer}
+  .count-pills .pills-details{display:none}
+  .count-pills.pills-open .pills-details{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+  .count-pills.pills-open .pills-summary-text{display:none}
+}

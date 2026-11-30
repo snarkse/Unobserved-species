@@ -1,20 +1,27 @@
-/* Header navigation bar - owner-authorized change (2026-11-30).
+/* Header navigation bar - owner-authorized changes (2026-11-30).
  *
  * The view navigation is a header bar of clickable page entries in
- * exactly this order: Home, Map, Find a species, Information. Home is
- * the existing Unobserved dashboard/list view (feature
- * unobserved-species), renamed - same feature id, same view, same
- * behavior; it is the default and initially active view. Recently
- * observed and Targets are NOT part of the bar and keep their tab-row
- * behavior.
+ * exactly this order: Home, Discover, Information, Map. (Phase 2,
+ * 2026-11-30: this order and the "Discover" label supersede the same
+ * morning's earlier Home, Map, Find a species, Information order -
+ * the pins in this file were updated to the Phase 2 decision, with
+ * the mechanism unchanged.) Home is the existing Unobserved
+ * dashboard/list view (feature unobserved-species), renamed - same
+ * feature id, same view, same behavior; it is the default and
+ * initially active view. "Discover" is likewise a display label
+ * only: the feature id stays find-a-species, as do its stable name,
+ * dependencies, views, and logic. Recently observed and Targets are
+ * NOT part of the bar and keep their tab-row behavior.
  *
- * The order is produced through the existing shell contract, with
- * src/shell.js untouched: the feature registry's built-in order (the
- * default layout derives from it) leads with the four page features
- * in navigation order, and applyShellEntries re-sequences each
- * container's entry points into that layout order. These tests prove
- * the order, the labels, the Home default/active state, and correct
- * view activation at the registry, shell, and real-markup levels.
+ * The order is produced through the existing shell contract: the
+ * feature registry's built-in order (the default layout derives from
+ * it) leads with the four page features in navigation order, and
+ * applyShellEntries re-sequences each container's entry points into
+ * that layout order; src/layout.js additionally normalizes saved
+ * layouts to this relative order for the four primary pages. These
+ * tests prove the order, the labels, the Home default/active state,
+ * and correct view activation at the registry, shell, and
+ * real-markup levels.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,8 +36,8 @@ const config = await loadConfig();
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
 
-const NAV_IDS = ['unobserved-species', 'area-map', 'find-a-species', 'information'];
-const NAV_LABELS = ['Home', 'Map', 'Find a species', 'Information'];
+const NAV_IDS = ['unobserved-species', 'find-a-species', 'information', 'area-map'];
+const NAV_LABELS = ['Home', 'Discover', 'Information', 'Map'];
 const NAV_VIEWS = { 'unobserved-species': ['list-view'], 'area-map': ['map-view'], 'find-a-species': ['find-view'], 'information': ['info-view'] };
 
 function configuredContext() {
@@ -75,10 +82,12 @@ test('nav: feature ids, views, surfaces, and dependencies are unchanged by the r
     assert.deepEqual(f.entryPoint.views, exp.views, `${id} views unchanged`);
     assert.deepEqual(f.dependencies, exp.dependencies, `${id} dependencies unchanged`);
   }
-  // Only the entry label changed for Home; the feature's stable name
-  // (its data-contract identity) is untouched.
+  // Only entry labels changed (Home; Discover in Phase 2); the
+  // features' stable names (their data-contract identity) are untouched.
   assert.equal(registry.get('unobserved-species').name, 'Unobserved species');
   assert.equal(registry.get('unobserved-species').entryPoint.label, 'Home');
+  assert.equal(registry.get('find-a-species').name, 'Find a species');
+  assert.equal(registry.get('find-a-species').entryPoint.label, 'Discover');
 });
 
 test('nav: the default layout and plan put Home first, so Home is the default view', () => {
@@ -140,7 +149,9 @@ test('nav: the shell re-sequences a scrambled header bar into the exact navigati
   // Deliberately scrambled markup order: the presented order must
   // come from the registry/layout through the shell, not from the
   // markup - this is what proves the change works through the
-  // existing shell contract with src/shell.js untouched.
+  // existing shell contract (applyShellEntries is unchanged by
+  // Phase 2; the shell gained only the additive activation
+  // functions, which this ordering path does not use).
   for (const id of ['information', 'find-a-species', 'unobserved-species', 'area-map']) {
     const b = new FakeElement('button');
     b.setAttribute(ENTRY_ATTRIBUTE, id);

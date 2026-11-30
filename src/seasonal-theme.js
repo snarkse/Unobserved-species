@@ -32,6 +32,14 @@
  *   - banner day/night is independent of the light/dark UI theme
  *     (that axis is pure CSS token variants in styles.css).
  *
+ * Daypart modifiers (Phase 2): within the day slot, the palette -
+ * never the artwork - is refined by an automatic daypart (morning /
+ * midday / evening) computed from the same sunrise/sunset instants
+ * and the existing tick. The overlays themselves are curated data in
+ * src/theme-manifest.js (environmental tokens only); this module
+ * only computes which daypart it is. Night slots are never modified,
+ * and unknown sun times fall back to the unmodified daytime palette.
+ *
  * Application: the resolved state is published as data-banner-season
  * / data-banner-period on <html> (styles.css resolves the --active-*
  * token pointers and banner layout from those attributes), the banner
@@ -133,6 +141,20 @@ export function parseOverride(raw) {
   return null;
 }
 
+// Pure: the automatic daypart for an instant within the day slot
+// (Phase 2). Morning is the first quarter of daylight (slightly
+// warmer/brighter), midday the middle half (clearer/more neutral),
+// evening the final quarter (warmer amber/copper); the manifest
+// holds the curated overlay for each. Returns null whenever no
+// modifier may apply: unknown sun times, or an instant outside the
+// sunrise -> sunset span (night gets no modifiers).
+export function daypartFor(nowMs, sunriseMs, sunsetMs) {
+  if (!Number.isFinite(nowMs) || !Number.isFinite(sunriseMs) || !Number.isFinite(sunsetMs)) return null;
+  if (sunsetMs <= sunriseMs || nowMs < sunriseMs || nowMs >= sunsetMs) return null;
+  const fraction = (nowMs - sunriseMs) / (sunsetMs - sunriseMs);
+  return fraction < 0.25 ? 'morning' : fraction < 0.75 ? 'midday' : 'evening';
+}
+
 // Pure: the effective lighting period. The override wins while the
 // sun-rule period still equals the period recorded at choice time;
 // once the sun rule has moved on (a sunrise/sunset boundary passed)
@@ -173,9 +195,19 @@ export function createSeasonalTheme({ getSeasonName, getProfileId, doc = documen
   // (saved tcus-theme preference or device preference, owned by
   // src/app.js); this module only reads it, and re-applies when it
   // changes (see the observer below).
+  // Phase 2: when the EFFECTIVE period is the day slot, the automatic
+  // daypart computed from the already-held sun times and the existing
+  // tick's instant selects the manifest's curated modifier overlay
+  // for the palette (the same effective period selects artwork and
+  // palette together, exactly as the override already couples them).
+  // Unknown sun times yield no daypart and therefore the unmodified
+  // daytime palette. No new timers, requests, or storage are involved:
+  // the value is recomputed inside the existing apply() on its
+  // existing 60-second tick.
   function applyTokens(resolved, effPeriod) {
     const appearance = root.dataset.theme === 'dark' ? 'dark' : 'light';
-    const ui = resolveUiTokens(collectionForProfile(getProfileId?.()), getSeasonName?.(), effPeriod, appearance);
+    const daypart = effPeriod === 'day' ? daypartFor(now(), sunTimes?.sunrise, sunTimes?.sunset) : null;
+    const ui = resolveUiTokens(collectionForProfile(getProfileId?.()), getSeasonName?.(), effPeriod, appearance, daypart);
     const vars = cssVarsFor(ui.tokens, resolved, appearance);
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
     return ui;
@@ -189,7 +221,7 @@ export function createSeasonalTheme({ getSeasonName, getProfileId, doc = documen
     if (eff.overrideStale) clearOverride();
     const resolved = resolveTheme(collectionId, seasonName, eff.period);
     const ui = applyTokens(resolved, eff.period);
-    current = { ...resolved, sunPeriod: sun, overrideActive: eff.overrideActive, uiSource: ui.source };
+    current = { ...resolved, sunPeriod: sun, overrideActive: eff.overrideActive, uiSource: ui.source, daypart: ui.daypart ?? null };
     if (resolved.fallback) {
       delete root.dataset.bannerSeason;
       delete root.dataset.bannerPeriod;

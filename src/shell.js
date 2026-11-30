@@ -74,6 +74,22 @@
  *     not owned by it are hidden. A feature may own several views (the
  *     Targets tab presents the shared list view plus its own section).
  *
+ *   activationVisibility(entries, featureId) / applyActivation(root,
+ *   entries, featureId)  (Phase 2 addition, owner-approved 2026-11-30)
+ *     The whole-homepage generalization of tabViewVisibility: the shell
+ *     owns the authoritative active-page presentation state. Activating
+ *     any feature - tab or page (pill) surface - shows exactly that
+ *     feature's declared views and hides every other shell-managed view
+ *     (the union of all presented features' declared views), so
+ *     page-style views are mutually exclusive and a tab activation
+ *     closes any open page view, through the one mechanism.
+ *     applyActivation applies that set to the page and synchronizes
+ *     the `active` class across every entry point: exactly the
+ *     activated feature's entries carry it. Both functions are generic
+ *     - they read only surfaces and declared views from the entries,
+ *     never a feature id - and tabViewVisibility keeps its established
+ *     contract alongside them, unchanged.
+ *
  * Adding a feature therefore takes: register it (contract above),
  * enable it in the layout, and supply its markup - an entry element
  * carrying data-feature-entry and the view elements its entryPoint
@@ -159,6 +175,48 @@ export function tabViewVisibility(entries, featureId) {
   const active = tabEntries.find(e => e.featureId === featureId);
   const show = active ? [...active.views] : [];
   return { show, hide: all.filter(v => !show.includes(v)) };
+}
+
+// The complete show/hide set for activating one feature, across every
+// surface: exactly the activated feature's declared views are shown;
+// every other shell-managed view - the union of the declared views of
+// every entry that declares views, tab and page surfaces alike - is
+// hidden. A view the activated feature shares with another feature
+// (the Targets tab's shared list view) is preserved, because it is one
+// of the activated feature's own declared views. Unknown features and
+// features without a view implementation activate nothing: show is
+// empty and every managed view hides. Pure: no DOM access.
+export function activationVisibility(entries, featureId) {
+  const managed = (entries || []).filter(e => e.hasView);
+  const all = [...new Set(managed.flatMap(e => e.views))];
+  const active = managed.find(e => e.featureId === featureId);
+  const show = active ? [...active.views] : [];
+  return { show, hide: all.filter(v => !show.includes(v)) };
+}
+
+// Apply an activation to a page (or a stand-in DOM in tests): the
+// views activationVisibility computes are hidden/shown by their
+// element ids (the `hidden` class is the page's visibility switch),
+// and the `active` entry presentation is synchronized across every
+// entry point on every surface - the activated feature's entries
+// carry `active`, every other entry loses it, composing with
+// applyShellEntries (which owns which entries are presented at all,
+// and already strips `active` from any entry it hides). Views are
+// looked up by id under the root; a declared view with no element is
+// skipped here - refusing such an activation is resolveOpen's
+// missing-view safeguard, which the caller runs first.
+export function applyActivation(root, entries, featureId) {
+  const vis = activationVisibility(entries, featureId);
+  if (root && typeof root.getElementById === 'function') {
+    for (const id of vis.hide) root.getElementById(id)?.classList.add('hidden');
+    for (const id of vis.show) root.getElementById(id)?.classList.remove('hidden');
+  }
+  if (root && typeof root.querySelectorAll === 'function') {
+    for (const el of root.querySelectorAll(`[${ENTRY_ATTRIBUTE}]`)) {
+      el.classList.toggle('active', el.getAttribute(ENTRY_ATTRIBUTE) === featureId);
+    }
+  }
+  return vis;
 }
 
 // Apply shell entries to a page (or a stand-in DOM in tests): discover

@@ -12,6 +12,17 @@
  * and restyle requirements are pinned structurally against the real
  * markup, app source, and stylesheet, in the style of the shell
  * suite's real-markup test.
+ *
+ * PHASE 2 UPDATE (2026-11-30, owner-approved): the +6h/+12h pills
+ * were replaced by one natural-language outlook (src/weather-
+ * outlook.js, tested in tests/weather-outlook.test.mjs), and the
+ * dashboard cards moved from the shared header into the Home
+ * dashboard region under the compact masthead. The structural tests
+ * below that pinned the pills and the old header arrangement were
+ * updated to the Phase 2 structure; the pill-selection and clock
+ * unit tests are unchanged (inclementKind is reused by the outlook,
+ * and selectForecastPills remains a tested utility of the shared
+ * module even though the card no longer calls it).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -136,27 +147,35 @@ test('markup: the status pills stack beneath the count card inside the count col
   assert.ok(column.indexOf('context-chips') < column.indexOf('sync-meta'), 'sync line beneath the chips');
   assert.equal((html.match(/id="sync-meta"/g) || []).length, 1, 'exactly one sync-meta element');
   assert.equal((html.match(/context-chips/g) || []).length, 1, 'exactly one context-chips element');
-  // The header navigation bar stays in the header, after the hero
-  // top. (It replaced the hero-actions row in the 2026-11-30
-  // navigation change; the assertion's intent - the header's entry
-  // row unmoved, the sync line not below it - is unchanged.)
-  assert.ok(html.indexOf('header-nav') > html.indexOf('geo-map-card'), 'header navigation row unmoved');
-  assert.ok(html.indexOf('sync-meta') < html.indexOf('header-nav'), 'the sync pill does not sit below the navigation');
+  // Phase 2 structure: the header navigation bar sits in the compact
+  // masthead header, and the dashboard cards - the count column
+  // included - live in the Home dashboard region beneath it. (Before
+  // Phase 2 the cards shared the header and these assertions ran the
+  // other way; the intent - the entry row and the sync stack each in
+  // their own place, exactly once - is unchanged.)
+  assert.ok(html.indexOf('header-nav') < html.indexOf('home-dashboard'), 'header navigation sits above the Home dashboard region');
+  assert.ok(html.indexOf('home-dashboard') < html.indexOf('count-column'), 'the count column is inside the Home dashboard region');
+  assert.ok(html.indexOf('header-nav') < html.indexOf('sync-meta'), 'the sync stack is below the navigation, inside the dashboard');
 });
 
-test('markup: weather card carries the clock and the pills, and the strip is gone', () => {
+test('markup: weather card carries the clock and the outlook, and the pills and strip are gone', () => {
   assert.ok(html.includes('id="wx-clock"'), 'clock element present');
-  assert.ok(html.includes('id="wx-pills"'), 'pills container present');
+  assert.ok(html.includes('id="wx-outlook"'), 'outlook container present (Phase 2)');
+  assert.ok(!html.includes('wx-pills'), 'the +6h/+12h pills container is removed (Phase 2)');
+  assert.ok(!app.includes('wx-pills'), 'the pill rendering is removed from the app');
+  assert.ok(!app.includes('renderForecastPills'), 'the pill renderer is retired');
+  assert.ok(!css.includes('.weather-pill'), 'pill styling is retired');
   assert.ok(!html.includes('wx-hours'), 'the four-hourly strip element is removed');
   assert.ok(!app.includes('wx-hours'), 'the strip rendering is removed from the app');
-  assert.ok(css.includes('.weather-pill'), 'pill styling present');
 });
 
-test('markup: the app drives the pills and clock from the shared forecast response', () => {
-  assert.ok(app.includes("from './weather-pills.js'"), 'app imports the pure pill/clock helpers');
-  assert.ok(app.includes("hourly: 'temperature_2m,weather_code,wind_speed_10m'"), 'the existing request now returns hourly condition codes and wind');
-  assert.ok(app.includes("forecast_days: '2'"), 'two forecast days are loaded so +12h exists in the evening');
-  assert.ok(app.includes('renderForecastPills(w.hourly, ctx.timezone)'), 'pills render from the loaded response in the profile timezone');
+test('markup: the app drives the outlook and clock from the shared forecast response', () => {
+  assert.ok(app.includes("from './weather-pills.js'"), 'app imports the pure clock helper');
+  assert.ok(app.includes("from './weather-outlook.js'"), 'app imports the pure outlook builder (Phase 2)');
+  assert.ok(app.includes("hourly: 'temperature_2m,weather_code,wind_speed_10m'"), 'the forecast request still returns hourly temperatures, condition codes, and wind - the outlook reads all three');
+  assert.ok(app.includes("forecast_days: '2'"), 'two forecast days are loaded so the 12-hour outlook window exists in the evening');
+  assert.ok(app.includes('renderWeatherOutlook(w.hourly, ctx.timezone)'), 'outlook renders from the loaded response in the profile timezone');
+  assert.ok(!app.includes('selectForecastPills('), 'the pill selection is no longer called by the app');
   assert.ok(app.includes('formatAnchorTime(Date.now(), ctx.timezone)'), 'clock formats in the profile timezone');
   assert.ok(!/formatAnchorTime\([^)]*'America\//.test(app), 'no timezone is hardcoded at the clock call site');
 });

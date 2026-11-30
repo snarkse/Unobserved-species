@@ -50,23 +50,22 @@ test('operative layout: the default plan is every registered feature, enabled, i
   assert.ok(plan.every(p => p.missing.length === 0));
   // Surfaces are declared per feature, so the shell renders entry points
   // generically. Plan order is the registry order: since the
-  // owner-authorized header navigation change (2026-11-30) that is the
-  // navigation order - Home (unobserved), Map, Find a species,
-  // Information - then Recently observed and Targets. Filtered by
-  // surface, the tabs keep their relative order and the pills read
-  // Map, Find a species, Information.
+  // owner-approved Phase 2 navigation order (2026-11-30) that is
+  // Home (unobserved), Discover, Information, Map - then Recently
+  // observed and Targets. Filtered by surface, the tabs keep their
+  // relative order and the pills read Discover, Information, Map.
   assert.deepEqual(plan.filter(p => p.surface === 'tab').map(p => p.featureId),
     ['unobserved-species', 'recently-observed', 'saved-targets']);
   assert.deepEqual(plan.filter(p => p.surface === 'pill').map(p => p.featureId),
-    ['area-map', 'find-a-species', 'information']);
+    ['find-a-species', 'information', 'area-map']);
 });
 
-test('operative layout: a disabled feature leaves the plan; saved order governs the plan order', () => {
+test('operative layout: a disabled feature leaves the plan; saved order governs except the normalized primary pages', () => {
   const registry = createFeatureRegistry();
   const layout = buildDefaultLayout(registry);
   // Orders are pinned explicitly for all three tabs: the intended
   // sequence must not depend on the registry's default order values
-  // (which changed under the 2026-11-30 navigation reorder).
+  // (which changed under the 2026-11-30 navigation reorders).
   layout.features = layout.features.map(f =>
     f.featureId === 'find-a-species' ? { ...f, enabled: false }
     : f.featureId === 'saved-targets' ? { ...f, order: 0 }
@@ -76,7 +75,14 @@ test('operative layout: a disabled feature leaves the plan; saved order governs 
   const plan = homepagePlan(layout, registry, configuredContext());
   assert.ok(!plan.some(p => p.featureId === 'find-a-species'));
   const tabs = plan.filter(p => p.surface === 'tab').map(p => p.featureId);
-  assert.deepEqual(tabs, ['saved-targets', 'recently-observed', 'unobserved-species']);
+  // The two non-primary tabs keep their saved relative order (Targets
+  // before Recently observed, as saved). Home is a primary page, and
+  // Phase 2's layout normalization places the primary pages in their
+  // approved relative order within their occupied positions - which
+  // moves Home ahead of Recently observed here. That is the
+  // deliberate Phase 2 behavior this expectation records (it asserted
+  // the un-normalized sequence before Phase 2).
+  assert.deepEqual(tabs, ['saved-targets', 'unobserved-species', 'recently-observed']);
 });
 
 test('operative layout: a newly registered feature joins by registration + layout alone', () => {
@@ -130,8 +136,12 @@ test('operative layout: plan order and enabled state survive a persistence round
   const readBack = await data.readLayoutConfig(registry);
   const plan = homepagePlan(readBack, registry, configuredContext());
   assert.ok(!plan.some(p => p.featureId === 'area-map'));
+  // Enabled state and the non-primary tabs' saved relative order
+  // (Targets before Recently observed) survive the round-trip; Home,
+  // a primary page, is placed by the Phase 2 normalization (see the
+  // preceding test) ahead of Recently observed.
   assert.deepEqual(plan.filter(p => p.surface === 'tab').map(p => p.featureId),
-    ['saved-targets', 'recently-observed', 'unobserved-species']);
+    ['saved-targets', 'unobserved-species', 'recently-observed']);
 });
 
 // --- Correction 2: deliberate blank-installation state ----------------------

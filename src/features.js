@@ -141,14 +141,17 @@ export function registerFeature(registry, feature) {
 // The built-in features, in the established Twin Cities homepage order.
 // The registry order IS the default homepage order: the shell arranges
 // each container's entry points from it, so this order is what makes
-// the header navigation bar read Home, Map, Find a species, Information
-// (owner-authorized navigation change, 2026-11-30: the four page
-// entries lead, in that exact order, with the Unobserved dashboard
-// renamed "Home"), followed by the two remaining tabs, Recently
-// observed and Targets, in their established relative order. Feature
-// ids, surfaces, dependencies, settings, and view contracts are
-// unchanged by the reorder; only the unobserved-species entry label
-// changed ("Unobserved" -> "Home").
+// the header navigation bar read Home, Discover, Information, Map
+// (owner-approved Phase 2 order, 2026-11-30: the four primary pages
+// lead, in that exact order; it supersedes the same morning's earlier
+// Home, Map, Find a species, Information order), followed by the two
+// remaining tabs, Recently observed and Targets, in their established
+// relative order. Feature ids, surfaces, dependencies, settings, and
+// view contracts are unchanged by the reorder. Two entry labels have
+// changed across the day's authorized changes: the Unobserved
+// dashboard's ("Unobserved" -> "Home") and Find a species'
+// ("Find a species" -> "Discover", Phase 2: a display label only -
+// the feature id, its stable name, and all of its logic are unchanged).
 export function builtinFeatures() {
   return [
     {
@@ -161,22 +164,13 @@ export function builtinFeatures() {
       entryPoint: { label: 'Home', views: ['list-view'] }
     },
     {
-      id: 'area-map',
-      name: 'Map',
-      description: 'Maps of the active geographic profile\'s area and county colours.',
-      dependencies: ['geographic-profile'],
-      settings: {},
-      surface: 'pill',
-      entryPoint: { label: 'Map', views: ['map-view'] }
-    },
-    {
       id: 'find-a-species',
       name: 'Find a species',
       description: 'Observation-history-led species recommendations for the active geographic profile, with Day and Night modes and weather checks.',
       dependencies: ['user-profile', 'geographic-profile', 'session', 'species-pool', 'user-targets', 'weather'],
       settings: { defaultMode: 'day' },
       surface: 'pill',
-      entryPoint: { label: 'Find a species', views: ['find-view'] }
+      entryPoint: { label: 'Discover', views: ['find-view'] }
     },
     {
       id: 'information',
@@ -186,6 +180,15 @@ export function builtinFeatures() {
       settings: {},
       surface: 'pill',
       entryPoint: { label: 'Information', views: ['info-view'] }
+    },
+    {
+      id: 'area-map',
+      name: 'Map',
+      description: 'Maps of the active geographic profile\'s area and county colours.',
+      dependencies: ['geographic-profile'],
+      settings: {},
+      surface: 'pill',
+      entryPoint: { label: 'Map', views: ['map-view'] }
     },
     {
       id: 'recently-observed',

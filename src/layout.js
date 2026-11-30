@@ -21,6 +21,33 @@ import { createFeatureRegistry, missingDependencies } from './features.js';
 export const LAYOUT_KEY = 'tcus-layout-v1';
 export const LAYOUT_VERSION = 1;
 
+// The approved relative order of the four primary pages (owner-approved
+// Phase 2 navigation order, 2026-11-30: Home, Discover, Information,
+// Map). Saved layouts are normalized to this relative order for these
+// four features inside validateLayout() - see normalizePrimaryPageOrder
+// below. This is a layout-mechanism rule, not a storage change: the key,
+// version, and record shape are untouched, and every other entry keeps
+// its relative order exactly as saved.
+export const PRIMARY_PAGE_ORDER = ['unobserved-species', 'find-a-species', 'information', 'area-map'];
+
+// Re-sequence the primary pages within an established entry sequence:
+// the positions the primary pages occupy stay the same positions, but
+// the primary pages are placed into them in the approved relative
+// order; every other entry keeps its exact place (and therefore its
+// relative order). Entries for features outside the approved set -
+// including features registered later - are never moved by this rule.
+function normalizePrimaryPageOrder(entries) {
+  const rank = new Map(PRIMARY_PAGE_ORDER.map((id, i) => [id, i]));
+  const positions = [];
+  const primaries = [];
+  entries.forEach((entry, index) => {
+    if (rank.has(entry.featureId)) { positions.push(index); primaries.push(entry); }
+  });
+  primaries.sort((a, b) => rank.get(a.featureId) - rank.get(b.featureId));
+  positions.forEach((position, i) => { entries[position] = primaries[i]; });
+  return entries;
+}
+
 // The default homepage layout, derived from the feature registry so it
 // can never name a feature that does not exist. Order follows the
 // registry's built-in order (the existing homepage order, with Find a
@@ -44,9 +71,13 @@ export function buildDefaultLayout(registry = createFeatureRegistry()) {
 // feature), and registered features missing from the layout are appended
 // disabled, so a stored layout never gains a visible feature the user
 // has not seen configured. Order values are re-sequenced to a clean
-// 0..n-1 in the entries' existing sequence. Throws on structurally
-// invalid input (non-object, features not an array, duplicate feature
-// ids).
+// 0..n-1 in the entries' existing sequence. Finally, the four primary
+// pages are normalized to their approved relative order (Phase 2,
+// 2026-11-30) within the positions they already occupy, so a layout
+// saved under an earlier navigation order presents the approved order
+// without disturbing any other entry's relative order, the storage
+// format, or the version. Throws on structurally invalid input
+// (non-object, features not an array, duplicate feature ids).
 export function validateLayout(layout, registry = createFeatureRegistry()) {
   if (!layout || typeof layout !== 'object' || Array.isArray(layout)) throw new Error('Layout must be an object');
   if (!Array.isArray(layout.features)) throw new Error('Layout features must be an array');
@@ -71,6 +102,7 @@ export function validateLayout(layout, registry = createFeatureRegistry()) {
       entries.push({ featureId: feature.id, enabled: false, order: entries.length, settings: { ...feature.settings } });
     }
   }
+  normalizePrimaryPageOrder(entries);
   entries.forEach((entry, index) => { entry.order = index; });
   return { key: LAYOUT_KEY, version: LAYOUT_VERSION, owner: 'user-profile', features: entries };
 }

@@ -37,6 +37,31 @@
  * with light and dark variants; fade-band is appearance-independent).
  * The same values form the token layer in styles.css; a unit test
  * checks the two transcriptions against each other.
+ *
+ * CURATION PROCEDURE (Phase 2, 2026-11-30): every palette in this
+ * manifest - the per-slot UI token sets and the daypart modifier
+ * overlays below - is curated at asset-preparation time, by hand,
+ * from the approved artwork for that slot: colours are sampled from
+ * the artwork file offline, adjusted for legibility against the
+ * WCAG thresholds the test suite asserts, and written here as data.
+ * Nothing in the application samples an image at runtime, and no
+ * palette is ever derived from an image in the browser. Adding a
+ * banner means repeating this offline procedure for its slot and
+ * recording the resulting values here - the resolver below only ever
+ * looks values up.
+ *
+ * DAYPART MODIFIERS (Phase 2): a populated DAY slot may additionally
+ * carry `dayModifiers` - curated overlays for three automatic
+ * dayparts (morning: slightly warmer and brighter; midday: clearer
+ * and more neutral; evening/sunset: warmer amber/copper). An overlay
+ * may touch only environmental tokens (surface, raised, border,
+ * control, accentMuted); text, text2, accent, accent2,
+ * controlSelected, onAccent, and focus are never modified, so
+ * data-bearing and status colours are identical in every daypart.
+ * Night slots carry no modifiers. The presentation module computes
+ * the daypart from the day's sunrise/sunset; resolveUiTokens applies
+ * the overlay only when a daypart is supplied for a day slot that
+ * declares one, and otherwise returns the slot's unmodified palette.
  */
 
 export const THEME_SEASON_KEYS = ['prevernal', 'vernal', 'estival', 'serotinal', 'autumnal', 'hibernal'];
@@ -74,6 +99,18 @@ const autumnalDayTokens = {
     light: { surface: '#f6f1e3', card: '#fffdf4', raised: '#ffffff', text: '#21332b', text2: '#4a5d50', border: '#d5c9ab', accent: '#2f4f3e', accent2: '#9c6d1e', accentMuted: '#5f7f78', control: '#efe8d3', controlSelected: '#2f4f3e', onAccent: '#ffffff', focus: '#1f6f9f' },
     dark: { surface: '#16211b', card: '#1f2f26', raised: '#2a4034', text: '#edf3ea', text2: '#b7c9b8', border: '#3c5747', accent: '#a9c795', accent2: '#dcb45e', accentMuted: '#7fa393', control: '#2a4034', controlSelected: '#a9c795', onAccent: '#16200f', focus: '#8fc1d9' },
   },
+  dayModifiers: {
+    light: {
+      morning: { surface: '#f8f2df', raised: '#ffffff', border: '#dcc9a0', control: '#f3ead2', accentMuted: '#6d8474' },
+      midday: { surface: '#f4f1e8', raised: '#ffffff', border: '#d3cdbd', control: '#edeade', accentMuted: '#66766e' },
+      evening: { surface: '#f5ecd7', raised: '#fffaf0', border: '#d9b98c', control: '#f0dfbc', accentMuted: '#7d7263' },
+    },
+    dark: {
+      morning: { surface: '#1a241c', raised: '#2f4433', border: '#44593f', control: '#2f4433', accentMuted: '#87a58c' },
+      midday: { surface: '#171f1e', raised: '#2b3d3a', border: '#3e5148', control: '#2b3d3a', accentMuted: '#7e968b' },
+      evening: { surface: '#1d211a', raised: '#3a3a2c', border: '#5a4a33', control: '#3a3a2c', accentMuted: '#a08d6d' },
+    },
+  },
   fade: { light: '#c6dbe1', dark: '#2c4753' },
   fadeBand: '#5d6b67',
   bubble: { light: 'rgb(224 238 238 / 0.62)', dark: 'rgb(34 54 58 / 0.62)' },
@@ -104,6 +141,18 @@ const hibernalDayTokens = {
     light: { surface: '#edf0f5', card: '#fcfdff', raised: '#ffffff', text: '#222e3a', text2: '#4b5c6f', border: '#c3d0df', accent: '#313e33', accent2: '#4f7189', accentMuted: '#71879c', control: '#e2eaf1', controlSelected: '#313e33', onAccent: '#ffffff', focus: '#2c5f8a' },
     dark: { surface: '#17222f', card: '#212f40', raised: '#2c4055', text: '#edf2f8', text2: '#b9cbdd', border: '#3a546e', accent: '#b0c2b4', accent2: '#93aec6', accentMuted: '#71879c', control: '#2c4055', controlSelected: '#b0c2b4', onAccent: '#14231a', focus: '#aec6e8' },
   },
+  dayModifiers: {
+    light: {
+      morning: { surface: '#f0efe9', raised: '#ffffff', border: '#cdc2ae', control: '#e9e4d4', accentMuted: '#7d8474' },
+      midday: { surface: '#eef0f2', raised: '#ffffff', border: '#c6ccd2', control: '#e4e8ea', accentMuted: '#71808c' },
+      evening: { surface: '#efe9dc', raised: '#fffaf2', border: '#d3ba96', control: '#eadfc6', accentMuted: '#8a7a63' },
+    },
+    dark: {
+      morning: { surface: '#1a232a', raised: '#30424a', border: '#42584f', control: '#30424a', accentMuted: '#7d8f83' },
+      midday: { surface: '#181f26', raised: '#2d3a44', border: '#3c4a56', control: '#2d3a44', accentMuted: '#71808c' },
+      evening: { surface: '#1e211c', raised: '#38382c', border: '#57492f', control: '#38382c', accentMuted: '#9c8a68' },
+    },
+  },
   fade: { light: '#cfdbec', dark: '#2f4256' },
   fadeBand: '#bcc4d2',
   bubble: { light: 'rgb(168 185 207 / 0.62)', dark: 'rgb(34 44 56 / 0.62)' },
@@ -118,6 +167,18 @@ const prevernalDayTokens = {
   ui: {
     light: { surface: '#edf2f8', card: '#fcfdff', raised: '#ffffff', text: '#1d2e3c', text2: '#46586a', border: '#c3d2e2', accent: '#2c4a56', accent2: '#9c5a1e', accentMuted: '#64809a', control: '#e2ebf4', controlSelected: '#2c4a56', onAccent: '#ffffff', focus: '#1f6f9f' },
     dark: { surface: '#14222e', card: '#1d2f40', raised: '#27394e', text: '#ecf3f9', text2: '#b4c8da', border: '#35506a', accent: '#a9c6de', accent2: '#dcab6a', accentMuted: '#7d97ad', control: '#27394e', controlSelected: '#a9c6de', onAccent: '#10222e', focus: '#a9d3ea' },
+  },
+  dayModifiers: {
+    light: {
+      morning: { surface: '#f0f0e6', raised: '#ffffff', border: '#ccc0a8', control: '#eae5d2', accentMuted: '#71806e' },
+      midday: { surface: '#eef0f2', raised: '#ffffff', border: '#c5ccd4', control: '#e4e9ec', accentMuted: '#677a88' },
+      evening: { surface: '#efe8d8', raised: '#fffaf2', border: '#d2b98f', control: '#ebdec0', accentMuted: '#87755f' },
+    },
+    dark: {
+      morning: { surface: '#17231f', raised: '#2b4038', border: '#3d5a4a', control: '#2b4038', accentMuted: '#869b87' },
+      midday: { surface: '#151f27', raised: '#28343f', border: '#36454f', control: '#28343f', accentMuted: '#7b8f9c' },
+      evening: { surface: '#1b2019', raised: '#36382b', border: '#54482e', control: '#36382b', accentMuted: '#9d8c6a' },
+    },
   },
   fade: { light: '#c3d5ea', dark: '#33465e' },
   fadeBand: '#9e9089',
@@ -233,6 +294,15 @@ export function resolveTheme(collectionId, seasonName, period) {
   };
 }
 
+// The automatic dayparts a DAY slot's palette can be modified by
+// (Phase 2). Night slots have no dayparts.
+export const DAYPARTS = ['morning', 'midday', 'evening'];
+
+// The only tokens a daypart overlay may touch: environmental tokens.
+// Text, accents, selected-control, on-accent, and focus tokens are
+// data-bearing or legibility-critical and are never modified.
+export const DAYPART_TOKENS = ['surface', 'raised', 'border', 'control', 'accentMuted'];
+
 // Pure: the dynamic UI token set for a theme state and appearance
 // (Refined Balanced Dashboard, D6). Resolution follows the approved
 // order - active geographic profile (via its collection), ecological
@@ -241,11 +311,28 @@ export function resolveTheme(collectionId, seasonName, period) {
 // neutral fallback palette when the slot is unpopulated. A palette is
 // never borrowed across seasons or collections: an unpopulated state
 // gets the fallback pair, not a neighbouring banner's colours.
-export function resolveUiTokens(collectionId, seasonName, period, appearance) {
+//
+// The optional `daypart` (Phase 2) applies the slot's curated
+// daypart modifier overlay when - and only when - the resolved slot
+// is a populated DAY slot that declares one for that daypart and
+// appearance. Night slots, fallback states, unknown dayparts, and an
+// omitted daypart all return the unmodified palette, and the result
+// then reports `daypart: null`; when an overlay is applied the result
+// reports the daypart it applied.
+export function resolveUiTokens(collectionId, seasonName, period, appearance, daypart = null) {
   const ap = appearance === 'dark' ? 'dark' : 'light';
   const resolved = resolveTheme(collectionId, seasonName, period);
   if (!resolved.fallback && resolved.tokens?.ui) {
-    return { tokens: resolved.tokens.ui[ap], appearance: ap, source: 'banner', fallback: false, season: resolved.season, period: resolved.period };
+    const base = resolved.tokens.ui[ap];
+    const overlay = resolved.period === 'day' && DAYPARTS.includes(daypart)
+      ? resolved.tokens.dayModifiers?.[ap]?.[daypart]
+      : null;
+    if (overlay) {
+      const tokens = { ...base };
+      for (const key of DAYPART_TOKENS) if (overlay[key]) tokens[key] = overlay[key];
+      return { tokens, appearance: ap, source: 'banner', fallback: false, season: resolved.season, period: resolved.period, daypart };
+    }
+    return { tokens: base, appearance: ap, source: 'banner', fallback: false, season: resolved.season, period: resolved.period, daypart: null };
   }
-  return { tokens: FALLBACK_UI_TOKENS[ap], appearance: ap, source: 'fallback', fallback: true, season: resolved.season, period: resolved.period };
+  return { tokens: FALLBACK_UI_TOKENS[ap], appearance: ap, source: 'fallback', fallback: true, season: resolved.season, period: resolved.period, daypart: null };
 }

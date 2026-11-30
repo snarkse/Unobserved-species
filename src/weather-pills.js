@@ -50,13 +50,14 @@ export function zonedParts(ms, timeZone) {
 
 // Treat wall-clock parts as a UTC timestamp - a comparable frame for
 // arithmetic and for matching Open-Meteo's local time strings.
-function wallClockMs({ year, month, day, hour = 0, minute = 0 }) {
+// (Exported for src/weather-outlook.js, which works in the same frame.)
+export function wallClockMs({ year, month, day, hour = 0, minute = 0 }) {
   return Date.UTC(year, month - 1, day, hour, minute);
 }
 
 // Parse an Open-Meteo local time string ("2026-11-30T14:00") into the
-// same wall-clock frame.
-function localTimeMs(iso) {
+// same wall-clock frame. (Exported for src/weather-outlook.js.)
+export function localTimeMs(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso || '');
   if (!m) return NaN;
   return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
