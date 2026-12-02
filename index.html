@@ -18,7 +18,7 @@
           <div class="app-subtitle">Twin Cities Search Area · Minnesota &amp; Wisconsin</div>
         </div>
       </div>
-      <nav class="header-nav" aria-label="Pages"><button class="nav-entry active" data-feature-entry="unobserved-species">Home</button><button id="find-button" class="nav-entry" data-feature-entry="find-a-species">Discover</button><button id="info-button" class="nav-entry" data-feature-entry="information">Information</button><button id="map-button" class="nav-entry" data-feature-entry="area-map">Map</button></nav>
+      <nav class="header-nav" aria-label="Pages"><button class="nav-entry active" data-feature-entry="unobserved-species">Home</button><button id="find-button" class="nav-entry" data-feature-entry="find-a-species">Find a Species</button><button id="info-button" class="nav-entry" data-feature-entry="information">Information</button><button id="map-button" class="nav-entry" data-feature-entry="area-map">Map</button></nav>
     </header>
 
     <section class="home-dashboard" id="home-dashboard" aria-label="Home dashboard">
@@ -35,7 +35,7 @@
           </div>
         </div>
         <div class="geo-map-card" id="geo-map-card" aria-label="Map of the active search area"></div>
-        <aside class="hero-panel" id="hero-panel" aria-label="Current ecological season and weather for the Twin Cities">
+        <aside class="hero-panel weather-season-card" id="hero-panel" aria-label="Current weather and ecological season for the Twin Cities">
           <div class="season-card">
             <div class="season-ring" id="season-ring" role="img" aria-label="Ring of the six ecological seasons with the current season highlighted"></div>
             <div class="season-text">
@@ -46,23 +46,28 @@
             <div class="season-track" id="season-track" aria-hidden="true"></div>
           </div>
           <div class="weather-card" id="weather-card">
-            <div class="weather-head"><span class="weather-place">St. Paul · today</span><span class="weather-clock" id="wx-clock" aria-label="Current time in the anchor county's timezone"></span><span class="weather-now" id="wx-now">Loading weather…</span></div>
-            <div class="weather-grid">
-              <span id="wx-feels">Feels like -</span><span id="wx-hilo">High - · Low -</span><span id="wx-precip">Precipitation -</span><span id="wx-wind">Wind -</span><span id="wx-sun">Sunrise - · Sunset -</span>
+            <div class="wx-illustration"><img id="wx-illustration" src="assets/weather-illustrations/neutral.svg" alt="Weather conditions" width="54" height="54"></div>
+            <div class="weather-body">
+              <div class="weather-head"><span class="weather-place">St. Paul · today</span><span class="weather-clock" id="wx-clock" aria-label="Current time in the anchor county's timezone"></span><span class="weather-now" id="wx-now">Loading weather…</span></div>
+              <div class="weather-grid">
+                <span id="wx-feels">Feels like -</span><span id="wx-hilo">High - · Low -</span><span id="wx-precip">Precipitation -</span><span id="wx-wind">Wind -</span><span id="wx-sun">Sunrise - · Sunset -</span>
+              </div>
+              <div class="weather-outlook" id="wx-outlook"></div>
             </div>
-            <div class="weather-outlook" id="wx-outlook"></div>
           </div>
         </aside>
       </div>
     </section>
 
-    <nav class="tabs" aria-label="Main views">
-      <button class="tab" data-feature-entry="recently-observed">Recently observed</button>
-      <button class="tab" data-feature-entry="saved-targets">Targets <span id="target-count" class="tiny-count">0</span></button>
+    <nav id="species-tabs" class="tabs" role="tablist" aria-label="Species lists" aria-orientation="horizontal">
+      <button id="tab-unobserved" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="list-view" tabindex="0" data-feature-entry="unobserved-species">Unobserved</button>
+      <button id="tab-speculative" class="tab" type="button" role="tab" aria-selected="false" aria-controls="speculative-view" tabindex="-1" data-feature-entry="speculative-species">Speculative</button>
+      <button id="tab-recent" class="tab" type="button" role="tab" aria-selected="false" aria-controls="recent-view" tabindex="-1" data-feature-entry="recently-observed">Recently Found</button>
+      <button id="tab-targets" class="tab" type="button" role="tab" aria-selected="false" aria-controls="list-view targets-view" tabindex="-1" data-feature-entry="saved-targets">Targets <span id="target-count" class="tiny-count">0</span></button>
     </nav>
 
     <main>
-      <section id="list-view" class="view" data-feature-view="unobserved-species saved-targets">
+      <section id="list-view" class="view" role="tabpanel" aria-labelledby="tab-unobserved" data-feature-view="unobserved-species saved-targets">
         <div class="filters card">
           <div class="filter-grid">
             <label class="wide">Search species or higher group<input id="search" type="search" placeholder="Common name, scientific name, family, order…"></label>
@@ -79,12 +84,17 @@
         <div id="pagination" class="pagination"></div>
       </section>
 
-      <section id="recent-view" class="view hidden" data-feature-view="recently-observed">
-        <div class="list-heading"><div><h2>Recently observed</h2><p class="muted">Species that have newly left the unobserved pool.</p></div></div>
+      <section id="recent-view" class="view hidden" role="tabpanel" aria-labelledby="tab-recent" data-feature-view="recently-observed">
+        <div class="list-heading"><div><h2>Recently found</h2><p class="muted">Species that have newly left the unobserved pool.</p></div></div>
         <div id="recent-list" class="species-list"></div>
       </section>
 
-      <section id="targets-view" class="view hidden" data-feature-view="saved-targets">
+      <section id="speculative-view" class="view hidden" role="tabpanel" aria-labelledby="tab-speculative" data-feature-view="speculative-species">
+        <div class="list-heading"><div><h2>Speculative species</h2><p class="muted">Species supported by independent occurrence evidence, with fewer than three Research Grade iNaturalist observations in the area.</p></div></div>
+        <div id="speculative-list" class="species-list"></div>
+      </section>
+
+      <section id="targets-view" class="view hidden" role="tabpanel" aria-labelledby="tab-targets" data-feature-view="saved-targets">
         <div class="list-heading"><div><h2>Your targets</h2><p class="muted">Star species to keep a personal field shortlist.</p></div></div>
         <div class="filters card compact"><label class="wide">Search targets<input id="target-search" type="search" placeholder="Search your saved targets…"></label></div>
         <div id="targets-list" class="species-list"></div>
@@ -103,7 +113,7 @@
       </section>
 
       <section id="find-view" class="view hidden" data-feature-view="find-a-species">
-        <div class="page-heading"><button class="back-button" data-back>← Back</button><h2>Discover</h2></div>
+        <div class="page-heading"><button class="back-button" data-back>← Back</button><h2>Find a Species</h2></div>
         <div id="find-content"><div class="empty-state"><h3>Preparing recommendations</h3><p>Ranking the synced pool by observation history and checking today's conditions.</p></div></div>
       </section>
 

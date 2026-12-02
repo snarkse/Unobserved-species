@@ -521,3 +521,37 @@ html[data-banner-season] .app-title{color:var(--active-header-accent)}
   .count-pills.pills-open .pills-details{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
   .count-pills.pills-open .pills-summary-text{display:none}
 }
+
+/* ===== Stage 2B.1: four species-list tabs, cross-category Targets,
+   consolidated weather + season card (owner-authorized, 2026-11-30) =====
+   1. The species-list tab row carries four equal-width tabs -
+      Unobserved, Speculative, Recently Found, Targets - each a full
+      share of the row at every width (the mobile rule below already
+      stretched them; the row now does so on desktop too), with the
+      established active treatment from the shared .tab rules.
+   2. The season and weather blocks are consolidated into ONE
+      dashboard card: #hero-panel stops being display:contents and
+      becomes the card itself (surface, border, radius, shadow from
+      the same runtime tokens as the other dashboard cards), with the
+      season block above a hairline and the weather block below it.
+      Every element id and all weather/season content is unchanged;
+      only the chrome consolidates. The card takes the two blocks'
+      combined place in the dashboard row (order 3, their combined
+      flex share).
+   3. The weather block gains its condition illustration: a small
+      locally bundled SVG (assets/weather-illustrations/), subordinate
+      to the weather text it sits beside.
+   4. Speculative rows and the Speculative identity pill, in the
+      existing pill vocabulary (used by the Speculative list and by
+      Speculative-origin rows inside Targets). */
+.tabs .tab{flex:1 1 0;min-width:0;text-align:center}
+.hero-panel{display:flex;flex-direction:column;order:3;flex:2.15 1 0;min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:0 4px 16px rgba(25,44,56,.035)}
+.hero-panel .season-card{order:0;flex:0 0 auto;background:transparent;border:0;border-radius:0;box-shadow:none;padding:0 0 12px}
+.hero-panel .weather-card{order:0;flex:0 0 auto;background:transparent;border:0;border-radius:0;box-shadow:none;padding:12px 0 0;border-top:1px solid var(--border);display:flex;gap:12px;align-items:flex-start}
+.wx-illustration{flex:0 0 auto;line-height:0}
+.wx-illustration img{width:54px;height:54px;display:block}
+.weather-body{flex:1 1 auto;min-width:0}
+.speculative-pill{background:var(--rarity-bg);color:var(--rarity-text)}
+.speculative-icon{display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--link);background:var(--icon-bg)}
+@media(max-width:1080px){.hero-panel{flex:1 1 calc(50% - 6px)}.hero-panel .season-card,.hero-panel .weather-card{flex:0 0 auto}}
+@media(max-width:760px){.hero-panel{flex:1 1 auto;width:100%;padding:14px}.wx-illustration img{width:44px;height:44px}}
