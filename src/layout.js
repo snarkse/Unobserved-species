@@ -30,6 +30,28 @@ export const LAYOUT_VERSION = 1;
 // its relative order exactly as saved.
 export const PRIMARY_PAGE_ORDER = ['unobserved-species', 'find-a-species', 'information', 'area-map'];
 
+// Stage 2B.1 introduction rule (owner-authorized, 2026-11-30): the
+// Speculative species-list tab must be available to EXISTING users,
+// whose saved layouts predate the feature. The generic rule below
+// (validateLayout) appends a feature that is missing from a saved
+// layout as disabled - correct in general, so a stored layout never
+// gains a visible feature the user has not seen configured. The
+// Speculative tab is the one deliberate exception, handled exactly
+// once per saved layout: when (and only when) the feature is ABSENT
+// from the stored layout, validation introduces it enabled, placed
+// directly after the Unobserved tab entry - its approved position in
+// the four-category tab order (Unobserved, Speculative, Recently
+// Found, Targets). A layout that already carries an entry for the
+// feature - enabled or disabled, in any position - is respected
+// exactly as saved: the introduction never re-enables, never moves,
+// and never otherwise rewrites a choice that is already recorded.
+// Because ensureLayoutConfig persists the default layout for new
+// installations (which includes the feature, enabled, in registry
+// order), the exception in practice fires only for layouts saved
+// before Stage 2B.1. No key, version, or record-shape change.
+export const INTRODUCED_FEATURE_ID = 'speculative-species';
+export const INTRODUCED_AFTER_FEATURE_ID = 'unobserved-species';
+
 // Re-sequence the primary pages within an established entry sequence:
 // the positions the primary pages occupy stay the same positions, but
 // the primary pages are placed into them in the approved relative
@@ -70,13 +92,17 @@ export function buildDefaultLayout(registry = createFeatureRegistry()) {
 // unknown features are dropped (a layout must not resurrect a removed
 // feature), and registered features missing from the layout are appended
 // disabled, so a stored layout never gains a visible feature the user
-// has not seen configured. Order values are re-sequenced to a clean
-// 0..n-1 in the entries' existing sequence. Finally, the four primary
-// pages are normalized to their approved relative order (Phase 2,
-// 2026-11-30) within the positions they already occupy, so a layout
-// saved under an earlier navigation order presents the approved order
-// without disturbing any other entry's relative order, the storage
-// format, or the version. Throws on structurally invalid input
+// has not seen configured - with the single Stage 2B.1 exception of the
+// Speculative tab introduction (see INTRODUCED_FEATURE_ID above): a
+// layout with no entry for it gains it enabled, directly after the
+// Unobserved entry, exactly once; a layout that already has an entry
+// for it is left exactly as saved. Order values are re-sequenced to a
+// clean 0..n-1 in the entries' existing sequence. Finally, the four
+// primary pages are normalized to their approved relative order
+// (Phase 2, 2026-11-30) within the positions they already occupy, so a
+// layout saved under an earlier navigation order presents the approved
+// order without disturbing any other entry's relative order, the
+// storage format, or the version. Throws on structurally invalid input
 // (non-object, features not an array, duplicate feature ids).
 export function validateLayout(layout, registry = createFeatureRegistry()) {
   if (!layout || typeof layout !== 'object' || Array.isArray(layout)) throw new Error('Layout must be an object');
@@ -97,9 +123,25 @@ export function validateLayout(layout, registry = createFeatureRegistry()) {
     });
   }
   entries.sort((a, b) => a.order - b.order);
+  let introduced = null;
   for (const feature of registry.list()) {
     if (!seen.has(feature.id)) {
-      entries.push({ featureId: feature.id, enabled: false, order: entries.length, settings: { ...feature.settings } });
+      const appended = { featureId: feature.id, enabled: false, order: entries.length, settings: { ...feature.settings } };
+      entries.push(appended);
+      if (feature.id === INTRODUCED_FEATURE_ID) introduced = appended;
+    }
+  }
+  if (introduced) {
+    // The one-time Stage 2B.1 introduction: enable the Speculative
+    // tab and place it directly after the Unobserved entry (its
+    // approved position in the tab order). This runs only when the
+    // stored layout carried no entry for the feature at all, so a
+    // saved choice about it can never be overwritten by this rule.
+    introduced.enabled = true;
+    const anchorAt = entries.findIndex(e => e.featureId === INTRODUCED_AFTER_FEATURE_ID);
+    if (anchorAt >= 0) {
+      entries.splice(entries.indexOf(introduced), 1);
+      entries.splice(anchorAt + 1, 0, introduced);
     }
   }
   normalizePrimaryPageOrder(entries);

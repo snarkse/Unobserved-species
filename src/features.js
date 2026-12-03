@@ -141,17 +141,24 @@ export function registerFeature(registry, feature) {
 // The built-in features, in the established Twin Cities homepage order.
 // The registry order IS the default homepage order: the shell arranges
 // each container's entry points from it, so this order is what makes
-// the header navigation bar read Home, Discover, Information, Map
-// (owner-approved Phase 2 order, 2026-11-30: the four primary pages
-// lead, in that exact order; it supersedes the same morning's earlier
-// Home, Map, Find a species, Information order), followed by the two
-// remaining tabs, Recently observed and Targets, in their established
-// relative order. Feature ids, surfaces, dependencies, settings, and
-// view contracts are unchanged by the reorder. Two entry labels have
-// changed across the day's authorized changes: the Unobserved
-// dashboard's ("Unobserved" -> "Home") and Find a species'
-// ("Find a species" -> "Discover", Phase 2: a display label only -
-// the feature id, its stable name, and all of its logic are unchanged).
+// the header navigation bar read Home, Find a Species, Information,
+// Map (owner-approved Phase 2 order, 2026-11-30: the four primary
+// pages lead, in that exact order; it supersedes the same morning's
+// earlier Home, Map, Find a species, Information order), and the
+// species-list tab row read Unobserved, Speculative, Recently Found,
+// Targets (Stage 2B.1, 2026-11-30: the Speculative tab joins the row
+// in second position - its feature is registered directly after
+// Unobserved so the default layout carries the approved tab order;
+// Recently observed is renamed Recently Found, a label change only).
+// Feature ids, surfaces, dependencies, settings, and view contracts
+// are unchanged by the reorder. Entry labels have changed across the
+// day's authorized changes: the Unobserved dashboard's ("Unobserved"
+// -> "Home"); Find a species' ("Find a species" -> "Discover" in
+// Phase 2, then back to "Find a Species" in Stage 2B.1 - display
+// labels only throughout: the feature id, its stable name, and all
+// of its logic are unchanged); and Recently observed's ("Recently
+// observed" -> "Recently Found", Stage 2B.1, likewise a label only -
+// the feature id stays recently-observed).
 export function builtinFeatures() {
   return [
     {
@@ -164,13 +171,30 @@ export function builtinFeatures() {
       entryPoint: { label: 'Home', views: ['list-view'] }
     },
     {
+      // Stage 2B.1 category plumbing: the Speculative tab exists as a
+      // presentation placeholder in this milestone - its view explains
+      // that independent occurrence evidence is being developed, and
+      // no species is qualified into it yet (population arrives with
+      // the Independent Occurrence Qualification milestone). It
+      // declares the same context dependencies as the other
+      // species-list tabs, so it is gated exactly as they are (and
+      // never presented on a blank installation).
+      id: 'speculative-species',
+      name: 'Speculative species',
+      description: 'Species that may occur in the active geographic profile on independent occurrence evidence, with fewer than three Research Grade iNaturalist observations in the area. Populated by a later Stage 2B milestone; a placeholder in 2B.1.',
+      dependencies: ['user-profile', 'geographic-profile', 'session', 'species-pool'],
+      settings: {},
+      surface: 'tab',
+      entryPoint: { label: 'Speculative', views: ['speculative-view'] }
+    },
+    {
       id: 'find-a-species',
       name: 'Find a species',
       description: 'Observation-history-led species recommendations for the active geographic profile, with Day and Night modes and weather checks.',
       dependencies: ['user-profile', 'geographic-profile', 'session', 'species-pool', 'user-targets', 'weather'],
       settings: { defaultMode: 'day' },
       surface: 'pill',
-      entryPoint: { label: 'Discover', views: ['find-view'] }
+      entryPoint: { label: 'Find a Species', views: ['find-view'] }
     },
     {
       id: 'information',
@@ -192,12 +216,12 @@ export function builtinFeatures() {
     },
     {
       id: 'recently-observed',
-      name: 'Recently observed',
+      name: 'Recently Found',
       description: 'Species the user has newly observed, leaving the unobserved pool.',
       dependencies: ['user-profile', 'geographic-profile', 'species-pool'],
       settings: {},
       surface: 'tab',
-      entryPoint: { label: 'Recently observed', views: ['recent-view'] }
+      entryPoint: { label: 'Recently Found', views: ['recent-view'] }
     },
     {
       id: 'saved-targets',

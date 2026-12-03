@@ -98,6 +98,9 @@ const entryEl = (root, id) => root.querySelectorAll(`[${ENTRY_ATTRIBUTE}]`)
 // features the scenario blocks, no others.
 const ALL_VIEWS = [
   ['list-view', 'unobserved-species saved-targets'],
+  // Stage 2B.1: the Speculative feature's declared view joins the
+  // built-in view set.
+  ['speculative-view', 'speculative-species'],
   ['recent-view', 'recently-observed'],
   ['targets-view', 'saved-targets'],
   ['find-view', 'find-a-species'],

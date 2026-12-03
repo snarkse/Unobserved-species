@@ -51,11 +51,12 @@ test('operative layout: the default plan is every registered feature, enabled, i
   // Surfaces are declared per feature, so the shell renders entry points
   // generically. Plan order is the registry order: since the
   // owner-approved Phase 2 navigation order (2026-11-30) that is
-  // Home (unobserved), Discover, Information, Map - then Recently
-  // observed and Targets. Filtered by surface, the tabs keep their
-  // relative order and the pills read Discover, Information, Map.
+  // Home (unobserved), Find a Species, Information, Map - with the
+  // Stage 2B.1 Speculative tab registered directly after Unobserved.
+  // Filtered by surface, the tabs are the approved four-category
+  // order and the pills read Find a Species, Information, Map.
   assert.deepEqual(plan.filter(p => p.surface === 'tab').map(p => p.featureId),
-    ['unobserved-species', 'recently-observed', 'saved-targets']);
+    ['unobserved-species', 'speculative-species', 'recently-observed', 'saved-targets']);
   assert.deepEqual(plan.filter(p => p.surface === 'pill').map(p => p.featureId),
     ['find-a-species', 'information', 'area-map']);
 });
@@ -75,14 +76,19 @@ test('operative layout: a disabled feature leaves the plan; saved order governs 
   const plan = homepagePlan(layout, registry, configuredContext());
   assert.ok(!plan.some(p => p.featureId === 'find-a-species'));
   const tabs = plan.filter(p => p.surface === 'tab').map(p => p.featureId);
-  // The two non-primary tabs keep their saved relative order (Targets
+  // The non-primary tabs keep their saved relative order (Targets
   // before Recently observed, as saved). Home is a primary page, and
   // Phase 2's layout normalization places the primary pages in their
-  // approved relative order within their occupied positions - which
-  // moves Home ahead of Recently observed here. That is the
-  // deliberate Phase 2 behavior this expectation records (it asserted
-  // the un-normalized sequence before Phase 2).
-  assert.deepEqual(tabs, ['saved-targets', 'unobserved-species', 'recently-observed']);
+  // approved relative order within the positions they already
+  // occupy. In the Stage 2A registry that moved Home ahead of
+  // Recently observed in this pinned layout; since Stage 2B.1 the
+  // Speculative tab occupies a saved slot ahead of both, the primary
+  // pages' occupied positions shift, and Home's position - already
+  // in approved relative order among the primaries - lands after
+  // Recently observed. The mechanism is unchanged; the expectation
+  // records the new composition. Speculative is not a primary page,
+  // so normalization never moves it.
+  assert.deepEqual(tabs, ['saved-targets', 'speculative-species', 'recently-observed', 'unobserved-species']);
 });
 
 test('operative layout: a newly registered feature joins by registration + layout alone', () => {
@@ -111,6 +117,9 @@ test('operative layout: dependency gating blocks exactly the features whose cont
   const gated = Object.fromEntries(noPool.map(p => [p.featureId, p.runnable]));
   assert.deepEqual(gated, {
     'unobserved-species': false,
+    // Stage 2B.1: Speculative declares the species-pool dependency,
+    // so it gates with the other pool-dependent features.
+    'speculative-species': false,
     'recently-observed': false,
     'saved-targets': true,
     'find-a-species': false,
@@ -137,11 +146,12 @@ test('operative layout: plan order and enabled state survive a persistence round
   const plan = homepagePlan(readBack, registry, configuredContext());
   assert.ok(!plan.some(p => p.featureId === 'area-map'));
   // Enabled state and the non-primary tabs' saved relative order
-  // (Targets before Recently observed) survive the round-trip; Home,
-  // a primary page, is placed by the Phase 2 normalization (see the
-  // preceding test) ahead of Recently observed.
+  // (Targets before Recently observed) survive the round-trip; the
+  // primary pages are placed by the Phase 2 normalization within
+  // their occupied positions, and the Speculative tab rides along at
+  // its saved position (see the preceding test).
   assert.deepEqual(plan.filter(p => p.surface === 'tab').map(p => p.featureId),
-    ['saved-targets', 'unobserved-species', 'recently-observed']);
+    ['saved-targets', 'speculative-species', 'recently-observed', 'unobserved-species']);
 });
 
 // --- Correction 2: deliberate blank-installation state ----------------------

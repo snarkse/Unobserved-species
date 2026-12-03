@@ -1,21 +1,27 @@
 /* Header navigation bar - owner-authorized changes (2026-11-30).
  *
  * The view navigation is a header bar of clickable page entries in
- * exactly this order: Home, Discover, Information, Map. (Phase 2,
- * 2026-11-30: this order and the "Discover" label supersede the same
- * morning's earlier Home, Map, Find a species, Information order -
- * the pins in this file were updated to the Phase 2 decision, with
- * the mechanism unchanged.) Home is the existing Unobserved
+ * exactly this order: Home, Find a Species, Information, Map. (Phase
+ * 2, 2026-11-30: this order supersedes the same morning's earlier
+ * Home, Map, Find a species, Information order, and the entry was
+ * labelled "Discover" for the rest of that day; Stage 2B.1,
+ * 2026-11-30, restored the label to "Find a Species" - the pins in
+ * this file were updated to each decision as it landed, with the
+ * mechanism unchanged throughout.) Home is the existing Unobserved
  * dashboard/list view (feature unobserved-species), renamed - same
  * feature id, same view, same behavior; it is the default and
- * initially active view. "Discover" is likewise a display label
- * only: the feature id stays find-a-species, as do its stable name,
- * dependencies, views, and logic. Recently observed and Targets are
- * NOT part of the bar and keep their tab-row behavior.
+ * initially active view. "Find a Species" is likewise a display
+ * label only: the feature id stays find-a-species, as do its stable
+ * name, dependencies, views, and logic. The species-list tabs are
+ * NOT part of the bar: since Stage 2B.1 the tab row carries four
+ * tabs - Unobserved, Speculative, Recently Found, Targets - of which
+ * Unobserved and Speculative joined the row in that milestone
+ * (Recently observed was renamed Recently Found, a label change;
+ * its feature id stays recently-observed).
  *
  * The order is produced through the existing shell contract: the
  * feature registry's built-in order (the default layout derives from
- * it) leads with the four page features in navigation order, and
+ * it) leads with the page features in navigation order, and
  * applyShellEntries re-sequences each container's entry points into
  * that layout order; src/layout.js additionally normalizes saved
  * layouts to this relative order for the four primary pages. These
@@ -37,7 +43,12 @@ const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
 
 const NAV_IDS = ['unobserved-species', 'find-a-species', 'information', 'area-map'];
-const NAV_LABELS = ['Home', 'Discover', 'Information', 'Map'];
+const NAV_LABELS = ['Home', 'Find a Species', 'Information', 'Map'];
+// The species-list tab row since Stage 2B.1: four tabs in approved
+// order. Unobserved's entry point in the row is a second element for
+// the unobserved-species feature (its Home entry stays in the bar).
+const TAB_IDS = ['unobserved-species', 'speculative-species', 'recently-observed', 'saved-targets'];
+const TAB_LABELS = ['Unobserved', 'Speculative', 'Recently Found', 'Targets'];
 const NAV_VIEWS = { 'unobserved-species': ['list-view'], 'area-map': ['map-view'], 'find-a-species': ['find-view'], 'information': ['info-view'] };
 
 function configuredContext() {
@@ -57,12 +68,19 @@ function configuredContext() {
 
 test('nav: the registry leads with the four page features in exact navigation order, with exact labels', () => {
   const registry = createFeatureRegistry();
-  const first4 = registry.list().slice(0, 4);
-  assert.deepEqual(first4.map(f => f.id), NAV_IDS);
-  assert.deepEqual(first4.map(f => f.entryPoint.label), NAV_LABELS);
-  // The remaining features keep their established relative order and
-  // are not part of the navigation.
-  assert.deepEqual(registry.list().slice(4).map(f => f.id), ['recently-observed', 'saved-targets']);
+  // Stage 2B.1: the Speculative tab feature is registered directly
+  // after Unobserved (its place in the tab row), so the registry's
+  // first entries interleave it with the page features. The four
+  // page features keep their exact relative order and labels, and
+  // the full registry order is pinned so the default layout carries
+  // both approved orders (bar and tab row) at once.
+  assert.deepEqual(registry.list().map(f => f.id),
+    ['unobserved-species', 'speculative-species', 'find-a-species', 'information', 'area-map', 'recently-observed', 'saved-targets']);
+  const pages = registry.list().filter(f => NAV_IDS.includes(f.id));
+  assert.deepEqual(pages.map(f => f.id), NAV_IDS);
+  assert.deepEqual(pages.map(f => f.entryPoint.label), NAV_LABELS);
+  // The tab features, in registry order, are the approved tab order.
+  assert.deepEqual(registry.list().filter(f => f.surface === 'tab').map(f => f.id), TAB_IDS);
 });
 
 test('nav: feature ids, views, surfaces, and dependencies are unchanged by the rename and reorder', () => {
@@ -73,7 +91,8 @@ test('nav: feature ids, views, surfaces, and dependencies are unchanged by the r
     'find-a-species': { surface: 'pill', views: ['find-view'], dependencies: ['user-profile', 'geographic-profile', 'session', 'species-pool', 'user-targets', 'weather'] },
     'information': { surface: 'pill', views: ['info-view'], dependencies: ['geographic-profile'] },
     'recently-observed': { surface: 'tab', views: ['recent-view'], dependencies: ['user-profile', 'geographic-profile', 'species-pool'] },
-    'saved-targets': { surface: 'tab', views: ['list-view', 'targets-view'], dependencies: ['user-profile', 'user-targets'] }
+    'saved-targets': { surface: 'tab', views: ['list-view', 'targets-view'], dependencies: ['user-profile', 'user-targets'] },
+    'speculative-species': { surface: 'tab', views: ['speculative-view'], dependencies: ['user-profile', 'geographic-profile', 'session', 'species-pool'] }
   };
   for (const [id, exp] of Object.entries(expected)) {
     const f = registry.get(id);
@@ -82,12 +101,18 @@ test('nav: feature ids, views, surfaces, and dependencies are unchanged by the r
     assert.deepEqual(f.entryPoint.views, exp.views, `${id} views unchanged`);
     assert.deepEqual(f.dependencies, exp.dependencies, `${id} dependencies unchanged`);
   }
-  // Only entry labels changed (Home; Discover in Phase 2); the
-  // features' stable names (their data-contract identity) are untouched.
+  // Only entry labels changed (Home; Find a Species, via a day's
+  // detour through "Discover" in Phase 2, restored in Stage 2B.1);
+  // the features' stable names (their data-contract identity) are
+  // untouched. Recently Found's name follows its label (Stage 2B.1
+  // renamed the feature's display name with its entry label; the id
+  // stays recently-observed).
   assert.equal(registry.get('unobserved-species').name, 'Unobserved species');
   assert.equal(registry.get('unobserved-species').entryPoint.label, 'Home');
   assert.equal(registry.get('find-a-species').name, 'Find a species');
-  assert.equal(registry.get('find-a-species').entryPoint.label, 'Discover');
+  assert.equal(registry.get('find-a-species').entryPoint.label, 'Find a Species');
+  assert.equal(registry.get('recently-observed').name, 'Recently Found');
+  assert.equal(registry.get('speculative-species').entryPoint.label, 'Speculative');
 });
 
 test('nav: the default layout and plan put Home first, so Home is the default view', () => {
@@ -95,7 +120,8 @@ test('nav: the default layout and plan put Home first, so Home is the default vi
   const layout = buildDefaultLayout(registry);
   assert.deepEqual(layout.features.map(f => f.featureId), registry.ids());
   const plan = homepagePlan(layout, registry, configuredContext());
-  assert.deepEqual(plan.map(p => p.featureId), NAV_IDS.concat(['recently-observed', 'saved-targets']));
+  assert.deepEqual(plan.map(p => p.featureId),
+    ['unobserved-species', 'speculative-species', 'find-a-species', 'information', 'area-map', 'recently-observed', 'saved-targets']);
   // The app's applyHomepagePlan activates the first presented usable
   // tab when the active feature is unavailable; under the default
   // layout that fallback - and the initial active feature - is Home.
@@ -158,7 +184,7 @@ test('nav: the shell re-sequences a scrambled header bar into the exact navigati
     bar.appendChild(b);
   }
   const tabs = new FakeElement('nav');
-  for (const id of ['saved-targets', 'recently-observed']) {
+  for (const id of ['saved-targets', 'recently-observed', 'speculative-species', 'unobserved-species']) {
     const b = new FakeElement('button');
     b.setAttribute(ENTRY_ATTRIBUTE, id);
     tabs.appendChild(b);
@@ -168,6 +194,7 @@ test('nav: the shell re-sequences a scrambled header bar into the exact navigati
   const main = new FakeElement('main');
   for (const [viewId, owners] of [
     ['list-view', 'unobserved-species saved-targets'],
+    ['speculative-view', 'speculative-species'],
     ['recent-view', 'recently-observed'],
     ['targets-view', 'saved-targets'],
     ['find-view', 'find-a-species'],
@@ -183,7 +210,9 @@ test('nav: the shell re-sequences a scrambled header bar into the exact navigati
   const summary = applyShellEntries(root, entries);
   const order = container => container.children.filter(c => c.getAttribute(ENTRY_ATTRIBUTE)).map(c => c.getAttribute(ENTRY_ATTRIBUTE));
   assert.deepEqual(order(bar), NAV_IDS, 'header bar in exact navigation order after shell re-sequencing');
-  assert.deepEqual(order(tabs), ['recently-observed', 'saved-targets'], 'tab row keeps its order');
+  // Stage 2B.1: the tab row re-sequences into the approved
+  // four-category order through the same generic mechanism.
+  assert.deepEqual(order(tabs), TAB_IDS, 'tab row in the approved four-category order after shell re-sequencing');
   assert.deepEqual(summary.hidden, []);
 });
 
@@ -197,10 +226,15 @@ test('nav: each navigation entry opens its existing view; Home shows the list vi
     assert.equal(res.label, NAV_LABELS[NAV_IDS.indexOf(id)], `${id} carries its navigation label`);
   }
   // Home is the tab that renders the existing Unobserved list view.
-  assert.deepEqual(tabViewVisibility(entries, 'unobserved-species'), { show: ['list-view'], hide: ['recent-view', 'targets-view'] });
-  // Recently observed and Targets resolve exactly as before.
-  assert.deepEqual(resolveOpen(entries, 'recently-observed'), { ok: true, featureId: 'recently-observed', surface: 'tab', views: ['recent-view'], label: 'Recently observed' });
+  // (Stage 2B.1: the tab-view union now includes the Speculative
+  // view, so it appears in the hide set - the computation is the
+  // shell's established one, unchanged.)
+  assert.deepEqual(tabViewVisibility(entries, 'unobserved-species'), { show: ['list-view'], hide: ['speculative-view', 'recent-view', 'targets-view'] });
+  // Recently Found and Targets resolve exactly as before (Recently
+  // Found under its new label; same id, view, and semantics).
+  assert.deepEqual(resolveOpen(entries, 'recently-observed'), { ok: true, featureId: 'recently-observed', surface: 'tab', views: ['recent-view'], label: 'Recently Found' });
   assert.deepEqual(resolveOpen(entries, 'saved-targets'), { ok: true, featureId: 'saved-targets', surface: 'tab', views: ['list-view', 'targets-view'], label: 'Targets' });
+  assert.deepEqual(resolveOpen(entries, 'speculative-species'), { ok: true, featureId: 'speculative-species', surface: 'tab', views: ['speculative-view'], label: 'Speculative' });
 });
 
 // --- Real markup ---------------------------------------------------------------
@@ -236,13 +270,16 @@ test('nav markup: Home is the initially active entry, and the only active one in
   }
 });
 
-test('nav markup: Recently observed and Targets stay in the tab row, out of the header bar', () => {
-  const tabs = fragmentBetween('<nav class="tabs"', '</nav>');
+test('nav markup: the four species-list tabs are in the tab row, in order, out of the header bar', () => {
+  const tabs = fragmentBetween('<nav id="species-tabs"', '</nav>');
   const buttons = entryButtons(tabs);
-  assert.deepEqual(buttons.map(b => b.id), ['recently-observed', 'saved-targets']);
-  assert.deepEqual(buttons.map(b => b.text), ['Recently observed', 'Targets']);
+  // Stage 2B.1: Unobserved and Speculative joined the row (the row
+  // previously held only Recently observed and Targets); Recently
+  // Found carries its new label.
+  assert.deepEqual(buttons.map(b => b.id), TAB_IDS);
+  assert.deepEqual(buttons.map(b => b.text), TAB_LABELS);
   const bar = fragmentBetween('<nav class="header-nav"', '</nav>');
-  assert.ok(!bar.includes('recently-observed') && !bar.includes('saved-targets'), 'the tab features are not in the header bar');
+  assert.ok(!bar.includes('recently-observed') && !bar.includes('saved-targets') && !bar.includes('speculative-species'), 'the tab-only features are not in the header bar');
 });
 
 // --- Utility bar guard (owner's final decision: ordinary document flow) -------

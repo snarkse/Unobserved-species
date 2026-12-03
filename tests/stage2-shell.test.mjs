@@ -14,16 +14,19 @@
  *   1. Existing tab and pill entry points render in their established
  *      order. (The established order itself changed under the
  *      owner-authorized navigation changes, 2026-11-30: the header
- *      bar now reads Home, Discover, Information, Map - the Phase 2
- *      order, superseding the same morning's earlier order - and
- *      the tab row holds Recently observed and Targets. Tests 1/1b
- *      assert the current order; the mechanism - order comes from
- *      the registry + saved layout - is unchanged, with one Phase 2
- *      addition: src/layout.js normalizes the four primary pages to
- *      their approved relative order inside every validated layout,
- *      which is why test 2's primary-page sequence follows the
- *      approved order while its tab sequence still follows the
- *      saved order exactly.)
+ *      bar now reads Home, Find a Species, Information, Map - the
+ *      Phase 2 order, superseding the same morning's earlier order,
+ *      with the Find a Species label restored by Stage 2B.1 after a
+ *      day as "Discover" - and the tab row holds the four species
+ *      categories Unobserved, Speculative, Recently Found, Targets
+ *      since Stage 2B.1 (previously Recently observed and Targets).
+ *      Tests 1/1b assert the current order; the mechanism - order
+ *      comes from the registry + saved layout - is unchanged, with
+ *      one Phase 2 addition: src/layout.js normalizes the four
+ *      primary pages to their approved relative order inside every
+ *      validated layout, which is why test 2's primary-page sequence
+ *      follows the approved order while its tab sequence still
+ *      follows the saved order exactly.)
  *   2. Changing saved layout order changes the actual shell
  *      entry-point order.
  *   3. Disabling a feature removes its entry point.
@@ -101,11 +104,13 @@ class FakeElement {
 }
 
 // A fake homepage mirroring index.html: the header navigation bar
-// (the four page entry points - Home, Discover, Information, Map -
-// in page order; returned as `actions`, the name the shell tests
-// have always used for the header entry container), a tab nav (the
-// two remaining tab entry points, Recently observed and Targets, in
-// page order), and the six view sections, each tagged
+// (the four page entry points - Home, Find a Species, Information,
+// Map - in page order; returned as `actions`, the name the shell
+// tests have always used for the header entry container), a tab nav
+// (the four species-list tab entry points - Unobserved, Speculative,
+// Recently Found, Targets - in page order; Unobserved's button is a
+// second entry point for the unobserved-species feature, whose Home
+// entry sits in the bar), and the seven view sections, each tagged
 // data-feature-view with its owning feature ids exactly as in
 // index.html. The view sections matter since the Phase 1 safeguard:
 // applyShellEntries verifies every declared view against the tagged
@@ -113,7 +118,8 @@ class FakeElement {
 // (correctly) hide everything. (Structure updated for the
 // owner-authorized header navigation changes, 2026-11-30: previously
 // the header held a hero-actions row of the three pills and the tab
-// nav held all three tabs.)
+// nav held all three tabs; Stage 2B.1 added the Unobserved and
+// Speculative buttons to the tab nav.)
 function fakeHomepage() {
   const root = new FakeElement('div');
   const actions = new FakeElement('nav');
@@ -123,7 +129,7 @@ function fakeHomepage() {
     actions.appendChild(b);
   }
   const nav = new FakeElement('nav');
-  for (const id of ['recently-observed', 'saved-targets']) {
+  for (const id of ['unobserved-species', 'speculative-species', 'recently-observed', 'saved-targets']) {
     const b = new FakeElement('button');
     b.setAttribute(ENTRY_ATTRIBUTE, id);
     nav.appendChild(b);
@@ -133,6 +139,7 @@ function fakeHomepage() {
   const main = new FakeElement('main');
   for (const [viewId, owners] of [
     ['list-view', 'unobserved-species saved-targets'],
+    ['speculative-view', 'speculative-species'],
     ['recent-view', 'recently-observed'],
     ['targets-view', 'saved-targets'],
     ['find-view', 'find-a-species'],
@@ -159,16 +166,18 @@ const entryEl = (root, id) => root.querySelectorAll(`[${ENTRY_ATTRIBUTE}]`)
 test('shell 1: entry points render in the authorized navigation order', () => {
   const registry = createFeatureRegistry();
   const entries = shellEntries(buildDefaultLayout(registry), registry, configuredContext());
+  // Stage 2B.1: the tab surface is the four species categories in
+  // their approved order.
   assert.deepEqual(entries.filter(e => e.surface === 'tab').map(e => e.featureId),
-    ['unobserved-species', 'recently-observed', 'saved-targets']);
+    ['unobserved-species', 'speculative-species', 'recently-observed', 'saved-targets']);
   assert.deepEqual(entries.filter(e => e.surface === 'pill').map(e => e.featureId),
     ['find-a-species', 'information', 'area-map']);
   const { root, actions, nav } = fakeHomepage();
   const summary = applyShellEntries(root, entries);
-  // The header navigation bar: Home, Discover, Information, Map.
+  // The header navigation bar: Home, Find a Species, Information, Map.
   assert.deepEqual(entryOrder(actions), ['unobserved-species', 'find-a-species', 'information', 'area-map']);
-  // The tab row keeps Recently observed and Targets, in that order.
-  assert.deepEqual(entryOrder(nav), ['recently-observed', 'saved-targets']);
+  // The tab row: Unobserved, Speculative, Recently Found, Targets.
+  assert.deepEqual(entryOrder(nav), ['unobserved-species', 'speculative-species', 'recently-observed', 'saved-targets']);
   assert.deepEqual(summary.presented, registry.ids());
   assert.deepEqual(summary.hidden, []);
   for (const el of root.querySelectorAll(`[${ENTRY_ATTRIBUTE}]`)) assert.equal(el.style.display, '');
@@ -177,12 +186,15 @@ test('shell 1: entry points render in the authorized navigation order', () => {
 test('shell 1b: the real markup carries the generic contract in the navigation order', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const entriesIn = fragment => [...fragment.matchAll(/data-feature-entry="([^"]+)"/g)].map(m => m[1]);
-  const navFragment = html.slice(html.indexOf('<nav class="tabs"'), html.indexOf('</nav>', html.indexOf('<nav class="tabs"')));
+  const tabsStart = html.indexOf('<nav id="species-tabs"');
+  const navFragment = html.slice(tabsStart, html.indexOf('</nav>', tabsStart));
   // Fragment boundary: the header navigation bar is a nav element of
   // its own inside the header (it replaced the hero-actions row in
   // the 2026-11-30 navigation change).
   const actionsFragment = html.slice(html.indexOf('<nav class="header-nav"'), html.indexOf('</nav>', html.indexOf('<nav class="header-nav"')));
-  assert.deepEqual(entriesIn(navFragment), ['recently-observed', 'saved-targets']);
+  // Stage 2B.1: the tab row's markup carries the four category tabs
+  // in approved order (previously Recently observed and Targets only).
+  assert.deepEqual(entriesIn(navFragment), ['unobserved-species', 'speculative-species', 'recently-observed', 'saved-targets']);
   assert.deepEqual(entriesIn(actionsFragment), ['unobserved-species', 'find-a-species', 'information', 'area-map']);
   // Every view a built-in feature declares is tagged as that feature's
   // view in the markup (a view may serve two features, as list-view
@@ -212,21 +224,23 @@ test('shell 2: changing saved layout order changes the actual entry-point order'
   // Every feature's order is pinned explicitly, so the expected
   // sequence does not depend on the registry's default order values
   // (which changed under the 2026-11-30 navigation reorders).
-  const explicit = { 'saved-targets': 0, 'recently-observed': 1, 'unobserved-species': 2, 'area-map': 3, 'information': 4, 'find-a-species': 5 };
+  const explicit = { 'saved-targets': 0, 'recently-observed': 1, 'unobserved-species': 2, 'area-map': 3, 'information': 4, 'find-a-species': 5, 'speculative-species': 6 };
   layout.features = layout.features.map(f => ({ ...f, order: explicit[f.featureId] }));
   const entries = shellEntries(layout, registry, configuredContext());
   const { root, actions, nav } = fakeHomepage();
   applyShellEntries(root, entries);
   // Each container re-sequences its own entry points from the
   // validated layout: the tab row follows the saved order exactly
-  // (Targets before Recently observed, as saved). The header
-  // navigation bar follows the Phase 2 layout rule instead: the
-  // four primary pages are normalized to their approved relative
-  // order (Home, Discover, Information, Map) within the positions
-  // they occupy, so the saved scramble among them does not survive
-  // validation - that normalization is the deliberate Phase 2
-  // behavior this expectation now records.
-  assert.deepEqual(entryOrder(nav), ['saved-targets', 'recently-observed']);
+  // (Targets before Recently Found, as saved; Stage 2B.1 pinned the
+  // Speculative tab last here, so it lands last - saved tab order
+  // governs the row, as it always has). The header navigation bar
+  // follows the Phase 2 layout rule instead: the four primary pages
+  // are normalized to their approved relative order (Home, Find a
+  // Species, Information, Map) within the positions they occupy, so
+  // the saved scramble among them does not survive validation - that
+  // normalization is the deliberate Phase 2 behavior this expectation
+  // now records.
+  assert.deepEqual(entryOrder(nav), ['saved-targets', 'recently-observed', 'unobserved-species', 'speculative-species']);
   assert.deepEqual(entryOrder(actions), ['unobserved-species', 'find-a-species', 'information', 'area-map']);
 });
 
@@ -324,8 +338,9 @@ test('shell 6: a feature with its own entry point and view opens through the gen
   // applies verbatim.
   const vis = tabViewVisibility(entries, 'field-notes');
   assert.deepEqual(vis.show, ['notes-view']);
-  assert.deepEqual(vis.hide, ['list-view', 'recent-view', 'targets-view']);
-  const views = new Map(['list-view', 'recent-view', 'targets-view', 'notes-view'].map(id => {
+  // Stage 2B.1: the tab-view union includes the Speculative view.
+  assert.deepEqual(vis.hide, ['list-view', 'speculative-view', 'recent-view', 'targets-view']);
+  const views = new Map(['list-view', 'speculative-view', 'recent-view', 'targets-view', 'notes-view'].map(id => {
     const el = new FakeElement('section');
     if (id !== 'list-view') el.classList.add('hidden');
     return [id, el];
@@ -380,8 +395,11 @@ test('shell 7: a feature without a view implementation produces no entry point',
 // entry point retains the active class"): the Unobserved tab button is
 // statically marked active in index.html; when its feature is disabled
 // in the saved layout, the shell hid the button but left the `active`
-// class on it, while the visible fallback tab (Recently observed) was
-// the real active feature. The invariant: the shell hides an entry
+// class on it, while the visible fallback tab was the real active
+// feature. (The fallback's identity follows the tab order: Recently
+// observed in Stage 2A; since Stage 2B.1 the Speculative tab is the
+// next tab in the row, so it is the fallback now - the invariant is
+// the same.) The invariant: the shell hides an entry
 // point for ANY reason - disabled, gated, view-less, missing-view, or
 // unregistered - and a hidden entry point must not retain `active`;
 // a presented entry point's active state is activation's business and
@@ -391,7 +409,7 @@ test('shell 9: disabling the active tab strips active from its hidden entry poin
   const registry = createFeatureRegistry();
   const { root } = fakeHomepage();
   const unobservedBtn = entryEl(root, 'unobserved-species');
-  const recentBtn = entryEl(root, 'recently-observed');
+  const fallbackBtn = entryEl(root, 'speculative-species');
   // Mirror index.html: the Unobserved button starts out marked active.
   unobservedBtn.classList.add('active');
 
@@ -415,21 +433,22 @@ test('shell 9: disabling the active tab strips active from its hidden entry poin
   assert.equal(unobservedBtn.classList.contains('active'), false,
     'a hidden entry point must not retain the active class');
   // Opening behavior matches presentation: the disabled feature
-  // refuses to open, and the fallback tab is the first presented tab.
+  // refuses to open, and the fallback tab is the first presented tab
+  // (Stage 2B.1: Speculative, the next tab in the row).
   assert.deepEqual(resolveOpen(entries, 'unobserved-species'),
     { ok: false, reason: 'not-in-plan', featureId: 'unobserved-species' });
   const fallback = entries.find(e => summary.presented.includes(e.featureId) && e.surface === 'tab');
-  assert.equal(fallback.featureId, 'recently-observed');
-  assert.equal(resolveOpen(entries, 'recently-observed').ok, true);
+  assert.equal(fallback.featureId, 'speculative-species');
+  assert.equal(resolveOpen(entries, 'speculative-species').ok, true);
 
   // Step 3: activation marks the visible fallback tab active (what
   // the app's activation path does); re-applying the shell must
   // preserve the presented tab's active class and keep the hidden
   // disabled tab free of it - exactly one visible active feature.
-  recentBtn.classList.add('active');
+  fallbackBtn.classList.add('active');
   applyShellEntries(root, entries);
-  assert.equal(recentBtn.style.display, '');
-  assert.equal(recentBtn.classList.contains('active'), true,
+  assert.equal(fallbackBtn.style.display, '');
+  assert.equal(fallbackBtn.classList.contains('active'), true,
     'the visible fallback tab retains the active class');
   assert.equal(unobservedBtn.style.display, 'none');
   assert.equal(unobservedBtn.classList.contains('active'), false);

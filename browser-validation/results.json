@@ -1,10 +1,10 @@
 {
   "browserVersion": "Chrome/158.0.8127.88",
   "blockedHosts": {
-    "fonts.googleapis.com": 84,
-    "moumn.org": 83,
-    "api.open-meteo.com": 21,
-    "api.inaturalist.org": 18
+    "fonts.googleapis.com": 106,
+    "moumn.org": 104,
+    "api.open-meteo.com": 35,
+    "api.inaturalist.org": 20
   },
   "results": [
     {
@@ -29,13 +29,13 @@
       "group": "default",
       "name": "entry-point order (header navigation)",
       "pass": true,
-      "evidence": "unobserved-species, area-map, find-a-species, information"
+      "evidence": "unobserved-species, find-a-species, information, area-map"
     },
     {
       "group": "default",
       "name": "entry-point order (tabs)",
       "pass": true,
-      "evidence": "recently-observed, saved-targets"
+      "evidence": "unobserved-species, speculative-species, recently-observed, saved-targets"
     },
     {
       "group": "default",
@@ -45,19 +45,19 @@
     },
     {
       "group": "default",
-      "name": "Recently observed tab opens its view",
+      "name": "Recently Found tab opens its view",
       "pass": true,
       "evidence": "recent visible=true, list visible=false"
     },
     {
       "group": "default",
-      "name": "Recently observed: infraspecies find shows the actual identification as a qualification",
+      "name": "Recently Found: infraspecies find shows the actual identification as a qualification",
       "pass": true,
       "evidence": "pills=[\"Identified as Carolina Northern Flying Squirrel (Glaucomys sabrinus coloratus)\"]"
     },
     {
       "group": "default",
-      "name": "Recently observed (mobile): qualification pill still renders",
+      "name": "Recently Found (mobile): qualification pill still renders",
       "pass": true,
       "evidence": ""
     },
@@ -69,7 +69,7 @@
     },
     {
       "group": "default",
-      "name": "Unobserved tab returns to list view only",
+      "name": "Home/Unobserved returns to list view only",
       "pass": true,
       "evidence": "list=true, targets hidden=true"
     },
@@ -95,19 +95,19 @@
       "group": "find",
       "name": "Nighttime selection switches mode",
       "pass": true,
-      "evidence": " Daytime searching Nighttime searching Night mode is a functional search mode, separate from the Light/Dark appearance setting. Rankings computed 11/30/2026, 5:"
+      "evidence": " Daytime searching Nighttime searching Night mode is a functional search mode, separate from the Light/Dark appearance setting. Rankings computed 12/1/2026, 1:1"
     },
     {
       "group": "shell",
       "name": "no visible entry point opens to an empty view (default app)",
       "pass": true,
-      "evidence": "unobserved-species:view-ok; recently-observed:view-ok; saved-targets:view-ok; information:view-ok; area-map:view-ok"
+      "evidence": "unobserved-species:view-ok; speculative-species:view-ok; recently-observed:view-ok; saved-targets:view-ok; information:view-ok; area-map:view-ok"
     },
     {
       "group": "navigation",
-      "name": "header bar labels in exact order: Home, Map, Find a species, Information",
+      "name": "header bar labels in exact order: Home, Find a Species, Information, Map",
       "pass": true,
-      "evidence": "Home | Map | Find a species | Information"
+      "evidence": "Home | Find a Species | Information | Map"
     },
     {
       "group": "navigation",
@@ -129,13 +129,13 @@
     },
     {
       "group": "navigation",
-      "name": "Find a species entry opens the find view",
+      "name": "Find a Species entry opens the find view",
       "pass": true,
       "evidence": ""
     },
     {
       "group": "navigation",
-      "name": "Recently observed keeps its tab behavior; Home returns to the list view, active",
+      "name": "Recently Found keeps its tab behavior; Home returns to the list view, active",
       "pass": true,
       "evidence": "recentOk=true, homeBack=true, homeActive=true"
     },
@@ -149,7 +149,7 @@
       "group": "navigation",
       "name": "mobile: all four entries visible within the viewport; no horizontal overflow",
       "pass": true,
-      "evidence": "[{\"id\":\"unobserved-species\",\"left\":44,\"right\":98,\"display\":\"block\"},{\"id\":\"area-map\",\"left\":102,\"right\":147,\"display\":\"block\"},{\"id\":\"find-a-species\",\"left\":151,\"right\":255,\"display\":\"block\"},{\"id\":\"information\",\"left\":259,\"right\":346,\"display\":\"block\"}]"
+      "evidence": "[{\"id\":\"unobserved-species\",\"left\":17,\"right\":85,\"display\":\"block\"},{\"id\":\"find-a-species\",\"left\":89,\"right\":207,\"display\":\"block\"},{\"id\":\"information\",\"left\":211,\"right\":311,\"display\":\"block\"},{\"id\":\"area-map\",\"left\":315,\"right\":373,\"display\":\"block\"}]"
     },
     {
       "group": "navigation",
@@ -158,16 +158,184 @@
       "evidence": "position=static"
     },
     {
+      "group": "phase2-nav",
+      "name": "sequence unobserved-species -> find-a-species -> unobserved-species: one presentation, one active entry, dashboard matches surface",
+      "pass": true,
+      "evidence": "unobserved-species:ok; find-a-species:ok; unobserved-species:ok"
+    },
+    {
+      "group": "phase2-nav",
+      "name": "sequence unobserved-species -> information -> unobserved-species: one presentation, one active entry, dashboard matches surface",
+      "pass": true,
+      "evidence": "unobserved-species:ok; information:ok; unobserved-species:ok"
+    },
+    {
+      "group": "phase2-nav",
+      "name": "sequence unobserved-species -> area-map -> unobserved-species: one presentation, one active entry, dashboard matches surface",
+      "pass": true,
+      "evidence": "unobserved-species:ok; area-map:ok; unobserved-species:ok"
+    },
+    {
+      "group": "phase2-nav",
+      "name": "sequence find-a-species -> area-map -> information -> unobserved-species: one presentation, one active entry, dashboard matches surface",
+      "pass": true,
+      "evidence": "find-a-species:ok; area-map:ok; information:ok; unobserved-species:ok"
+    },
+    {
+      "group": "phase2-nav",
+      "name": "sequence information -> find-a-species -> area-map -> unobserved-species: one presentation, one active entry, dashboard matches surface",
+      "pass": true,
+      "evidence": "information:ok; find-a-species:ok; area-map:ok; unobserved-species:ok"
+    },
+    {
+      "group": "phase2-nav",
+      "name": "repeated page transitions (3 cycles) stay coherent",
+      "pass": true,
+      "evidence": "all steps ok"
+    },
+    {
+      "group": "phase2-nav",
+      "name": "repeated Find a Species opens accumulate nothing; species rows stable across round-trips",
+      "pass": true,
+      "evidence": "rows=3, find children per open=7,7"
+    },
+    {
+      "group": "phase2-nav",
+      "name": "Back from Map with Targets last active restores Targets (shared views, active tab, dashboard)",
+      "pass": true,
+      "evidence": "{\"vis\":[\"list-view\",\"targets-view\"],\"active\":[\"saved-targets\"],\"dashHidden\":false}"
+    },
+    {
+      "group": "phase2-nav",
+      "name": "Back from Find a Species with Recently Found last active restores that tab",
+      "pass": true,
+      "evidence": "{\"vis\":[\"recent-view\"],\"active\":[\"recently-observed\"],\"dashHidden\":false}"
+    },
+    {
+      "group": "phase2-nav",
+      "name": "Home dashboard geometry restored exactly after a Map round-trip",
+      "pass": true,
+      "evidence": "before={\"w\":1136,\"h\":431} after={\"w\":1136,\"h\":431}"
+    },
+    {
+      "group": "phase2-masthead",
+      "name": "compact masthead: integrated title and geographic identity, nav directly beneath",
+      "pass": true,
+      "evidence": "{\"h\":150,\"title\":\"Unobserved Species\",\"sub\":\"Twin Cities Search Area · Minnesota & Wisconsin\",\"navGap\":12}"
+    },
+    {
+      "group": "phase2-nav",
+      "name": "saved layout in the superseded morning order is normalized to Home, Find a Species, Information, Map on load",
+      "pass": true,
+      "evidence": "unobserved-species, find-a-species, information, area-map"
+    },
+    {
+      "group": "phase2-pagesize",
+      "name": "default page size 20 renders 20 of 25 rows",
+      "pass": true,
+      "evidence": "pool=25, rows=20"
+    },
+    {
+      "group": "phase2-pagesize",
+      "name": "selecting 10 updates the list immediately and resets to page 1 of 3",
+      "pass": true,
+      "evidence": "rows=10, count=\"25 species · page 1 of 3\""
+    },
+    {
+      "group": "phase2-pagesize",
+      "name": "pagination still pages at the selected size",
+      "pass": true,
+      "evidence": "rows=10, count=\"25 species · page 2 of 3\""
+    },
+    {
+      "group": "phase2-pagesize",
+      "name": "selecting 50 shows the whole filtered pool on page 1",
+      "pass": true,
+      "evidence": "rows=25, count=\"25 species · page 1 of 1\""
+    },
+    {
+      "group": "phase2-pagesize",
+      "name": "selection persists across primary-page navigation (Map and Back)",
+      "pass": true,
+      "evidence": "select=50, rows=25"
+    },
+    {
+      "group": "phase2-pagesize",
+      "name": "page size composes with search filtering",
+      "pass": true,
+      "evidence": "rows=6 (Seeded Extra 20-25; the clones start at 4)"
+    },
+    {
+      "group": "phase2-pagesize",
+      "name": "page size composes with sorting (name order, full pool at size 50)",
+      "pass": true,
+      "evidence": "rows=25, first=\"Seeded Extra 10\""
+    },
+    {
+      "group": "phase2-nav",
+      "name": "transition sequence repeated after refresh stays coherent",
+      "pass": true,
+      "evidence": "find-a-species:ok; area-map:ok; information:ok; unobserved-species:ok"
+    },
+    {
+      "group": "phase2-mobile",
+      "name": "desktop unchanged: full-height map card, four-entry legend, pills stack in previous form",
+      "pass": true,
+      "evidence": "{\"mapH\":431,\"legendVisible\":4,\"detailsDisplay\":\"contents\",\"summaryDisplay\":\"none\",\"chipsDisplay\":\"flex\"}"
+    },
+    {
+      "group": "phase2-mobile",
+      "name": "mobile: map card is a compact strip with the condensed two-entry legend",
+      "pass": true,
+      "evidence": "mobile mapH=160, desktop mapH=431, legend visible=2"
+    },
+    {
+      "group": "phase2-mobile",
+      "name": "mobile: pills default collapsed - Sync visible, summary mirrors the Last sync line",
+      "pass": true,
+      "evidence": "{\"mapH\":160,\"legendVisible\":2,\"detailsDisplay\":\"none\",\"summaryText\":\"Last synced Dec 1, 2026, 1:17 AM\",\"metaText\":\"Last synced Dec 1, 2026, 1:17 AM\",\"aria\":\"false\",\"toggleLabel\":\"Details\",\"syncVisible\":true,\"syncText\":\"✓ Up to date\",\"syncClass\":\"sync-button up-to-date\"}"
+    },
+    {
+      "group": "phase2-mobile",
+      "name": "mobile: the sync state stays on the Sync button itself",
+      "pass": true,
+      "evidence": "button=\"✓ Up to date\" class=\"sync-button up-to-date\""
+    },
+    {
+      "group": "phase2-mobile",
+      "name": "mobile: Details expands the stack (aria flips, label flips, no duplicated Last sync line)",
+      "pass": true,
+      "evidence": "{\"detailsDisplay\":\"flex\",\"aria\":\"true\",\"label\":\"Hide details\",\"summaryTextDisplay\":\"none\",\"chipsDisplay\":\"flex\",\"metaVisible\":true}"
+    },
+    {
+      "group": "phase2-mobile",
+      "name": "mobile: expanding pushes the first species row down; the collapsed default is the compact state",
+      "pass": true,
+      "evidence": "first row Y collapsed=1620, expanded=1758"
+    },
+    {
+      "group": "phase2-mobile",
+      "name": "mobile: Hide details re-collapses to the same compact geometry",
+      "pass": true,
+      "evidence": "aria=false, first row Y=1620 vs collapsed 1620"
+    },
+    {
+      "group": "phase2-mobile",
+      "name": "mobile dark: strip and collapsed pills are the default there too",
+      "pass": true,
+      "evidence": "{\"theme\":\"dark\",\"detailsDisplay\":\"none\",\"mapH\":160}"
+    },
+    {
       "group": "shell",
       "name": "saved-layout reorder changes actual tab order",
       "pass": true,
-      "evidence": "tabs=saved-targets, recently-observed; nav=unobserved-species, area-map, find-a-species, information"
+      "evidence": "tabs=saved-targets, recently-observed, unobserved-species, speculative-species; nav=unobserved-species, find-a-species, information, area-map"
     },
     {
       "group": "shell",
       "name": "active-tab fallback when default tab is disabled",
       "pass": true,
-      "evidence": "unobserved visible=false, visible active tab=recently-observed, recent view=true"
+      "evidence": "unobserved visible=false, visible active tab=speculative-species, speculative view=true"
     },
     {
       "group": "shell",
@@ -185,7 +353,7 @@
       "group": "responsive",
       "name": "mobile 390x844: layout renders, tabs present",
       "pass": true,
-      "evidence": "scrollWidth=390, tabs=recently-observed:17-193 saved-targets:197-373"
+      "evidence": "scrollWidth=390, tabs=unobserved-species:17-103 speculative-species:107-193 recently-observed:197-283 saved-targets:287-373"
     },
     {
       "group": "shell",
@@ -245,7 +413,7 @@
       "group": "theme",
       "name": "Map interactions unchanged (zoom in / reset)",
       "pass": true,
-      "evidence": "after zoom-in: translate(-37.1367px, -56.1562px) scale(1.25); after reset: translate(0px, 0px) scale(1)"
+      "evidence": "after zoom-in: translate(-45.625px, -56.25px) scale(1.25); after reset: translate(0px, 0px) scale(1)"
     },
     {
       "group": "theme",
@@ -387,9 +555,9 @@
     },
     {
       "group": "dashboard",
-      "name": "desktop: four dashboard cards in one row, ordered count | map | season | weather",
+      "name": "desktop: three dashboard cards in one row - count | map | consolidated weather+season (season above weather inside)",
       "pass": true,
-      "evidence": "{\"count\":\"99,71 207x214\",\"map\":\"318,71 324x417\",\"season\":\"655,71 262x315\",\"weather\":\"929,71 252x249\"}"
+      "evidence": "{\"count\":\"72,261 229x214\",\"map\":\"313,261 355x431\",\"panel\":\"681,261 527x318\",\"season\":\"698,278 493x128\",\"weather\":\"698,418 493x144\"}"
     },
     {
       "group": "dashboard",
@@ -405,9 +573,9 @@
     },
     {
       "group": "dashboard",
-      "name": "season/weather cards Unobserved-only; count and map cards on all views",
+      "name": "Phase 2: all four dashboard cards are Home-only; the region is restored on return Home",
       "pass": true,
-      "evidence": "information: season hidden count/map shown; area-map: season hidden count/map shown; find-a-species: season hidden count/map shown"
+      "evidence": "information: dashboard hidden; area-map: dashboard hidden; find-a-species: dashboard hidden"
     },
     {
       "group": "dashboard",
@@ -437,7 +605,7 @@
       "group": "dashboard",
       "name": "mobile: cards stack in exact order count, map, season, weather; search below the dashboard",
       "pass": true,
-      "evidence": "{\"count\":41,\"map\":402,\"season\":819,\"weather\":1108,\"filters\":1481}"
+      "evidence": "{\"count\":186,\"map\":438,\"season\":625,\"weather\":878,\"filters\":1214}"
     },
     {
       "group": "dashboard",
@@ -447,9 +615,9 @@
     },
     {
       "group": "refinements",
-      "name": "weather: strip retired; +6h pill shows the rainy fixture hour with a symbol; +12h fair hour without",
+      "name": "weather: strip and pills retired; one outlook names the incoming rain and its hour, with a symbol",
       "pass": true,
-      "evidence": "{\"strip\":false,\"stripChips\":0,\"pills\":[{\"offset\":\"6\",\"kind\":\"rain\",\"hasIcon\":true,\"text\":\"+6hPrecipitation expected2 PM44°\"},{\"offset\":\"12\",\"kind\":null,\"hasIcon\":false,\"text\":\"+12h8 PM35°\"}],\"clock\":\"8:00 AM CST\",\"now\":\"34°F · Partly cloudy\"}"
+      "evidence": "{\"strip\":false,\"stripChips\":0,\"pillsGone\":true,\"outlookText\":\"Rain expectedRain moving inDry for now, with rain expected by 2 PM. Temperatures climb from about 26° to about 35°.\",\"outlookIcon\":true,\"clock\":\"8:00 AM CST\",\"now\":\"34°F · Partly cloudy\"}"
     },
     {
       "group": "refinements",
@@ -465,21 +633,21 @@
     },
     {
       "group": "refinements",
-      "name": "pills: four status pills stacked vertically beneath the count card; header navigation unmoved",
+      "name": "pills: four status pills stacked vertically beneath the count card; header navigation above the dashboard (Phase 2 masthead order)",
       "pass": true,
-      "evidence": "{\"cardBottom\":285,\"cardLeft\":99,\"items\":[{\"top\":345,\"left\":99},{\"top\":380,\"left\":99},{\"top\":415,\"left\":99},{\"top\":450,\"left\":99}],\"navAfterSync\":true}"
+      "evidence": "{\"cardBottom\":475,\"cardLeft\":72,\"items\":[{\"top\":535,\"left\":72},{\"top\":570,\"left\":72},{\"top\":605,\"left\":72},{\"top\":640,\"left\":72}],\"navBeforeSync\":true}"
     },
     {
       "group": "refinements",
-      "name": "pills: tab row unchanged (Recently observed and Targets, in order)",
+      "name": "pills: tab row carries the four categories in approved order",
       "pass": true,
-      "evidence": "recently-observed, saved-targets"
+      "evidence": "unobserved-species, speculative-species, recently-observed, saved-targets"
     },
     {
       "group": "refinements",
       "name": "sync: control tops the stack, enlarged, showing its up-to-date state after load",
       "pass": true,
-      "evidence": "{\"inStack\":true,\"inNav\":false,\"top\":295,\"chipTop\":345,\"fontSize\":14.5,\"height\":44,\"text\":\"✓ Up to date\",\"upToDate\":true,\"disabled\":false}"
+      "evidence": "{\"inStack\":true,\"inNav\":false,\"top\":485,\"chipTop\":535,\"fontSize\":14.5,\"height\":44,\"text\":\"✓ Up to date\",\"upToDate\":true,\"disabled\":false}"
     },
     {
       "group": "refinements",
@@ -489,15 +657,21 @@
     },
     {
       "group": "refinements",
-      "name": "weather: high-wind hour and post-midnight snow hour carry their symbols",
+      "name": "weather: outlook names the incoming snow and its hour in the second fixture",
       "pass": true,
-      "evidence": "[{\"kind\":\"wind\",\"text\":\"+6hHigh wind expected8 PM38°\"},{\"kind\":\"snow\",\"text\":\"+12hSnow expected2 AM27°\"}]"
+      "evidence": "Snow expectedSnow moving inDry for now, with snow expected by 2 AM. Temperatures fall from about 34° to about 27°."
     },
     {
       "group": "refinements",
-      "name": "mobile: status pills stack beneath the full-width count card",
+      "name": "mobile: pills collapsed by default - Sync and the summary row beneath the count card, details hidden",
       "pass": true,
-      "evidence": "{\"cardBottom\":198,\"cardLeft\":39,\"items\":[{\"top\":258,\"left\":39},{\"top\":293,\"left\":39},{\"top\":328,\"left\":39},{\"top\":363,\"left\":39}]}"
+      "evidence": "{\"cardBottom\":326,\"btnTop\":336,\"btnH\":44,\"sumTop\":386,\"sumH\":40,\"detailsDisplay\":\"none\"}"
+    },
+    {
+      "group": "refinements",
+      "name": "mobile: expanded status pills stack beneath the full-width count card",
+      "pass": true,
+      "evidence": "{\"cardBottom\":326,\"cardLeft\":12,\"items\":[{\"top\":432,\"left\":12},{\"top\":467,\"left\":12},{\"top\":502,\"left\":12},{\"top\":537,\"left\":12}]}"
     },
     {
       "group": "dashboard",
@@ -528,6 +702,66 @@
       "name": "D4: missing geometry keeps the card with a clear placeholder (no broken graphic)",
       "pass": true,
       "evidence": "{\"text\":\"Home Base - 35 CountiesTwin Cities Search Area Map not currently available The county geometry for this area has not been prepared yet, so the map cannot be drawn. Additional preparation or configurat\",\"height\":301,\"hasSvg\":false,\"hasPlaceholder\":true}"
+    },
+    {
+      "group": "stage2b1",
+      "name": "four tabs in approved order with equal widths; Unobserved active by default",
+      "pass": true,
+      "evidence": "[{\"id\":\"unobserved-species\",\"w\":279,\"active\":true},{\"id\":\"speculative-species\",\"w\":279,\"active\":false},{\"id\":\"recently-observed\",\"w\":279,\"active\":false},{\"id\":\"saved-targets\",\"w\":279,\"active\":false}]"
+    },
+    {
+      "group": "stage2b1",
+      "name": "Speculative tab opens only its view, showing the explanatory empty state",
+      "pass": true,
+      "evidence": "{\"visViews\":[\"speculative-view\"],\"text\":\"Speculative species are on the wayThis list will hold species recorded in the search area on independent occurrence evidence - museum specimens, published records, and vetted surveys - that have fewer than three Research Grade iNaturalist observations here an"
+    },
+    {
+      "group": "stage2b1",
+      "name": "Targets: legacy + Speculative-origin entries both stored and counted; pool target renders; stored forms verbatim",
+      "pass": true,
+      "evidence": "badge=2, rows=[\"Seeded Test BirdTestus avis 50 Research Grade obs. in the 35\"], stored=[1001,\"gbif:2491534\"]"
+    },
+    {
+      "group": "stage2b1",
+      "name": "Targets: toggling a pool target never rewrites the Speculative-origin entry",
+      "pass": true,
+      "evidence": "after off=[\"gbif:2491534\"], after on=[\"gbif:2491534\",1001]"
+    },
+    {
+      "group": "stage2b1",
+      "name": "consolidated card: one card holds season above weather, all information present; illustration follows the current condition",
+      "pass": true,
+      "evidence": "{\"panelDisplay\":\"flex\",\"seasonInPanel\":true,\"weatherInPanel\":true,\"seasonAbove\":true,\"imgSrc\":\"assets/weather-illustrations/partly-cloudy.svg\",\"imgAlt\":\"Partly cloudy\",\"now\":\"34°F · Partly cloudy\",\"clock\":\"9:00 AM CST\",\"outlook\":\"Rain expectedRain moving inDry for now, with rain expected by 3 PM.\",\"seasonName\":\"Late Autumnal\"}"
+    },
+    {
+      "group": "stage2b1",
+      "name": "consolidated card: a snow condition selects the snow illustration",
+      "pass": true,
+      "evidence": "assets/weather-illustrations/snow.svg"
+    },
+    {
+      "group": "stage2b1",
+      "name": "consolidated card: unavailable weather falls back to the neutral illustration",
+      "pass": true,
+      "evidence": "assets/weather-illustrations/neutral.svg"
+    },
+    {
+      "group": "stage2b1",
+      "name": "fixture harness: the speculative provider double differs from production only in the fixture record",
+      "pass": true,
+      "evidence": ""
+    },
+    {
+      "group": "stage2b1",
+      "name": "Targets: a Speculative-origin target renders with its Speculative identity (fixture record, production path)",
+      "pass": true,
+      "evidence": "{\"found\":true,\"text\":\"◎ Fixture MothExemplaris ficta Speculative2 iNat RG in the areaRamsey County ★\",\"starred\":true}"
+    },
+    {
+      "group": "stage2b1",
+      "name": "Speculative list renders the fixture record through the same provider (fixture only)",
+      "pass": true,
+      "evidence": "{\"found\":true,\"starred\":true}"
     }
   ]
 }

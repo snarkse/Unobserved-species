@@ -7,6 +7,9 @@ import { createSeasonalTheme } from './seasonal-theme.js';
 import { buildGeoMapModel, geoMapCardHtml, geoMapPlaceholderHtml } from './geo-map.js';
 import { formatAnchorTime } from './weather-pills.js';
 import { buildWeatherOutlook } from './weather-outlook.js';
+import { parseTargets, serializeTargets, toggleTarget, inatTargetIds, resolveTargetRows, inatSpeciesKey } from './targets.js';
+import { speculativeSpecies, speculativeByKey, speculativeEmptyStateHtml, speculativeRowHtml, passesSpeculativeSearch } from './speculative.js';
+import { weatherIllustration } from './weather-illustration.js';
 import { buildModeLists, buildExploratoryAlternative, buildSupportingEvidence, evaluateCandidate, fetchWeather, rankingCacheKey, isRankingCacheFresh, buildRankingCache, selectSpotlightIndex, advanceSpotlight, habitatDirective, siteEvidence, fieldTechnique } from './find-a-species.js';
 
 const $ = s => document.querySelector(s);
@@ -27,7 +30,20 @@ let lastTabFeatureId = 'unobserved-species';
 // exactly when a tab-surface feature is active.
 let activeSurface = 'tab';
 const targetsKey = 'tcus-targets-v1';
-let targets = new Set(JSON.parse(localStorage.getItem(targetsKey) || '[]'));
+// Cross-category Targets (Stage 2B.1): the stored array is parsed by
+// src/targets.js into entries carrying each target's speciesKey, its
+// origin category (Unobserved or Speculative), and its original
+// stored form - Stage 2A's bare numeric ids are interpreted as
+// Unobserved-origin and are never rewritten (see src/targets.js).
+// `targets` remains the numeric iNaturalist-id view of those entries:
+// it is what the pool rows, the shared list filter, and the Find
+// module's target flags have always read, with unchanged semantics.
+let targetEntries = parseTargets(JSON.parse(localStorage.getItem(targetsKey) || '[]'));
+let targets = inatTargetIds(targetEntries);
+function persistTargets(){
+  localStorage.setItem(targetsKey, JSON.stringify(serializeTargets(targetEntries)));
+  targets = inatTargetIds(targetEntries);
+}
 let lastSyncError = '';
 let syncInFlight = false;
 let sessionState = null;
@@ -98,7 +114,7 @@ function notify(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show
 function syncState(isFresh, syncing=false){const b=$('#sync-button');b.classList.toggle('up-to-date',!!isFresh&&!syncing);b.classList.toggle('sync-needed',!isFresh||syncing);b.disabled=syncing;b.textContent=syncing?'↻ Syncing…':isFresh?'✓ Up to date':'↻ Sync now'}
 function setSyncMeta(text){const m=$('#sync-meta');if(m)m.textContent=text;const s=$('#pills-summary-text');if(s)s.textContent=text}
 function lastSynced(){if(!data?.refreshedAt){setSyncMeta(lastSyncError||'Not yet synced');syncState(false);return}const d=new Date(data.refreshedAt);const age=Date.now()-d.getTime();setSyncMeta(`Last synced ${new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short'}).format(d)}${age>CACHE_MAX_AGE?' · refresh needed':''}${lastSyncError?` · ${lastSyncError}`:''}`);syncState(age<=CACHE_MAX_AGE)}
-function updateHeader(){const count=data?.pool?.length ?? '—';$('#pool-count').textContent=typeof count==='number'?count.toLocaleString('en-US'):count;$('#target-count').textContent=targets.size;$('#month-label').textContent=`Seen in Current Month? (${data?.monthName || currentMonthName()})`;lastSynced()}
+function updateHeader(){const count=data?.pool?.length ?? '—';$('#pool-count').textContent=typeof count==='number'?count.toLocaleString('en-US'):count;$('#target-count').textContent=targetEntries.length;$('#month-label').textContent=`Seen in Current Month? (${data?.monthName || currentMonthName()})`;lastSynced()}
 function countyColor(key){return colors[key] || {hex:'#596b75',pill_text:'#fff',color_name:'County'}}
 function topPills(s){return `<span class="county-segments" aria-label="Top county: ${safe(s.topCounties.join(', '))}">${s.topCounties.map(k=>{const c=countyColor(k);return `<span style="background:${c.hex};color:${c.pill_text}">${safe(k.replace(/, (MN|WI)$/,''))}</span>`}).join('')}</span>`}
 function speciesRow(s, opts={}){
@@ -138,7 +154,25 @@ function renderList(){
   updateHeader();
 }
 function renderRecent(){const list=data?.recentFinds||[];$('#recent-list').innerHTML=list.length?list.map((f,i)=>`<article class="species-row ${i===0?'recent-highlight':''}"><div class="species-photo recent-icon">${i===0?'✦':'•'}</div><div class="row-main"><a class="species-name detail-link" href="${safe(f.observationUrl)}" target="_blank" rel="noopener">${safe(f.taxon.preferred_common_name||f.taxon.name)}</a><div class="species-scientific">${safe(f.taxon.name)}</div><div class="species-meta"><span class="pill recent-pill">First observed ${dateLabel(f.firstObserved)}</span><span class="pill count-pill">${safe(f.county)}</span>${f.identifiedAs?`<span class="pill id-pill">Identified as ${safe(f.identifiedAs.preferred_common_name&&f.identifiedAs.name&&f.identifiedAs.preferred_common_name!==f.identifiedAs.name?`${f.identifiedAs.preferred_common_name} (${f.identifiedAs.name})`:(f.identifiedAs.preferred_common_name||f.identifiedAs.name||''))}</span>`:''}</div></div><div class="row-right"><a class="detail-link" href="${safe(f.observationUrl)}" target="_blank" rel="noopener">Observation ↗</a></div></article>`).join(''):'<div class="empty-state"><h3>No new finds in this period</h3><p>New species observations by the selected observer will appear here.</p></div>'}
-function renderTargets(){const saved=selectedSpecies();$('#targets-list').innerHTML=saved.length?saved.map(s=>speciesRow(s)).join(''):'<div class="empty-state"><h3>No targets saved</h3><p>Return to Unobserved and star species you want to look for.</p></div>'}
+function renderTargets(){
+  const saved=selectedSpecies();
+  // Speculative-origin targets resolve against the Speculative set
+  // and render with their Speculative identity preserved (the set is
+  // empty in Stage 2B.1 - no species is qualified yet - so in
+  // production this contributes no rows; the resolution path is the
+  // one later milestones and fixtures feed). Pool targets render
+  // exactly as before. A stored target whose species resolves in
+  // neither set renders no row but stays stored and counted.
+  const query=$('#target-search').value;
+  const specRows=resolveTargetRows(targetEntries,{speculativeByKey:speculativeByKey()}).rows
+    .filter(r=>r.kind==='speculative'&&passesSpeculativeSearch(r.species,query));
+  const html=saved.map(s=>speciesRow(s)).join('')+specRows.map(r=>speculativeRowHtml(r.species,{starred:true})).join('');
+  $('#targets-list').innerHTML=html||'<div class="empty-state"><h3>No targets saved</h3><p>Return to Unobserved and star species you want to look for.</p></div>';
+}
+function renderSpeculative(){
+  const list=speculativeSpecies();
+  $('#speculative-list').innerHTML=list.length?list.map(r=>speculativeRowHtml(r,{starred:targetEntries.some(e=>e.key===r.speciesKey)})).join(''):speculativeEmptyStateHtml();
+}
 function renderCountyKey(){const groups={};for(const c of data?.counties||[]){const k=c.region; (groups[k] ||= []).push(c)}const order=['core metro','inner ring','outer','wisconsin'];$('#county-key').innerHTML=order.map(k=>groups[k]?`<div class="key-group"><h4>${safe(k)}</h4><div class="key-items">${groups[k].map(c=>{const key=`${c.county}, ${c.state}`,x=countyColor(key);return `<div class="key-item"><span class="key-swatch" style="background:${x.hex}"></span><span><span class="key-name">${safe(c.county)}, ${c.state}</span><br><span class="key-colour">${safe(x.color_name)}</span></span><span class="key-colour">${x.hex}</span></div>`}).join('')}</div></div>`:'').join('')}
 // The Home dashboard region (species count, county-area map, season,
 // and weather cards) belongs to the Home page: it is presented
@@ -166,7 +200,19 @@ async function openDetail(id){const s=data.pool.find(x=>x.id===Number(id));if(!s
   $('#detail-dialog').showModal();
   if(!s.lastObservedAt){const dateNode=$('#detail-content [data-last-observed]');if(dateNode)dateNode.textContent='Looking up the most recent Research Grade or Needs ID observation…';try{const params=new URLSearchParams({taxon_id:String(s.id),place_id:data.counties.map(c=>c.place_id).join(','),quality_grade:'research,needs_id',order_by:'observed_on',order:'desc',per_page:'1'});const res=await fetch(`https://api.inaturalist.org/v1/observations?${params}`);if(!res.ok)throw new Error('API lookup failed');const json=await res.json();const obs=json.results?.[0];if(obs){s.lastObservedAt=obs.observed_on;s.lastObservationId=obs.id;if(dateNode)dateNode.textContent=`Last observed in the area: ${dateLabel(obs.observed_on)}`;}else if(dateNode)dateNode.textContent='No Research Grade or Needs ID observation found.';}catch{if(dateNode)dateNode.textContent='Could not retrieve an older observation date right now.'}}
 }
-function toggleStar(id){id=Number(id);if(targets.has(id))targets.delete(id);else targets.add(id);localStorage.setItem(targetsKey,JSON.stringify([...targets]));renderList();if(activeFeatureId==='saved-targets')renderTargets();if(activeFeatureId==='find-a-species')renderFind();notify(targets.has(id)?'Added to targets':'Removed from targets')}
+function toggleStar(id){toggleTargetKey(inatSpeciesKey(Number(id)),'unobserved')}
+// Starring or unstarring changes ONLY the Targets list (src/targets.js):
+// never observation history, eligibility, qualification, or ranking -
+// and removing a target never removes the species from its category.
+function toggleTargetKey(key,origin){
+  const result=toggleTarget(targetEntries,key,origin);
+  targetEntries=result.entries;persistTargets();
+  renderList();
+  if(activeFeatureId==='saved-targets')renderTargets();
+  if(activeFeatureId==='speculative-species')renderSpeculative();
+  if(activeFeatureId==='find-a-species')renderFind();
+  notify(result.added?'Added to targets':'Removed from targets');
+}
 
 // === Operative homepage shell (Stage 2A, final correction) ================
 // The feature registry and the saved homepage layout GOVERN this shell
@@ -221,6 +267,36 @@ function currentFeatureContext(){
 
 function currentShellEntries(){
   return shellEntries(layoutConfig, featureRegistry, currentFeatureContext());
+}
+
+const speciesTabFeatures = ['unobserved-species', 'speculative-species', 'recently-observed', 'saved-targets'];
+function syncSpeciesTabA11y(featureId = activeFeatureId){
+  const selectedId = speciesTabFeatures.includes(featureId) ? featureId : lastTabFeatureId;
+  const tabs = $$('#species-tabs [role="tab"]');
+  for (const tab of tabs) {
+    const selected = tab.getAttribute('data-feature-entry') === selectedId;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  }
+  const listView = $('#list-view');
+  if (listView) listView.setAttribute('aria-labelledby', selectedId === 'saved-targets' ? 'tab-targets' : 'tab-unobserved');
+}
+
+function handleSpeciesTabKeydown(event){
+  const current = event.target.closest?.('#species-tabs [role="tab"]');
+  if (!current) return;
+  const tabs = $$('#species-tabs [role="tab"]');
+  const index = tabs.indexOf(current);
+  if (index < 0) return;
+  let nextIndex = index;
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIndex = (index + 1) % tabs.length;
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nextIndex = (index - 1 + tabs.length) % tabs.length;
+  else if (event.key === 'Home') nextIndex = 0;
+  else if (event.key === 'End') nextIndex = tabs.length - 1;
+  else return;
+  event.preventDefault();
+  const next = tabs[nextIndex];
+  if (openFeature(next.getAttribute('data-feature-entry'))) next.focus();
 }
 
 // Render the shell's entry points from the operative plan: entry points
@@ -285,6 +361,7 @@ function openFeature(featureId){
     lastTabFeatureId = featureId;
     page = 1;
   }
+  syncSpeciesTabA11y(res.surface === 'tab' ? featureId : lastTabFeatureId);
   updateHomeDashboard();
   featureActivators.get(featureId)?.();
   return true;
@@ -305,6 +382,7 @@ function goBack(){
   applyActivation(document, entries, lastTabFeatureId);
   activeFeatureId = lastTabFeatureId;
   activeSurface = 'tab';
+  syncSpeciesTabA11y(lastTabFeatureId);
   updateHomeDashboard();
 }
 
@@ -414,12 +492,12 @@ function openFind(){
   const gate = findGate();
   if (!gate.ok) {
     notify(gate.disabled
-      ? 'Discover is turned off in the saved homepage layout.'
-      : `Discover cannot run yet: required context is unavailable (${gate.missing.join(', ')}). No recommendation is computed against an incomplete context.`);
+      ? 'Find a Species is turned off in the saved homepage layout.'
+      : `Find a Species cannot run yet: required context is unavailable (${gate.missing.join(', ')}). No recommendation is computed against an incomplete context.`);
     return false;
   }
   if (!data?.pool?.length) {
-    notify('No synced pool yet: sync first - Discover ranks the synced unobserved pool.');
+    notify('No synced pool yet: sync first - Find a Species ranks the synced unobserved pool.');
     return false;
   }
   $('#find-content').innerHTML = '<div class="empty-state"><div class="loader"></div><h3>Preparing recommendations</h3><p>Ranking by observation history and checking today\'s conditions.</p></div>';
@@ -438,7 +516,7 @@ function findSpotlight(list){
 function renderFind(){
   const el = $('#find-content');
   if (!el) return;
-  if (!findResult) { el.innerHTML = '<div class="empty-state"><h3>Recommendations unavailable</h3><p>Sync the pool, then reopen Discover.</p></div>'; return; }
+  if (!findResult) { el.innerHTML = '<div class="empty-state"><h3>Recommendations unavailable</h3><p>Sync the pool, then reopen Find a Species.</p></div>'; return; }
   const lists = findResult.lists || {};
   const list = (lists[findMode] || []).map(e => ({ ...e, isTarget: targets.has(e.species.id) }));
   const weather = findResult.weather;
@@ -523,7 +601,7 @@ function findWeatherHtml(weather){
     <p>Night: moon ${safe(m.name)}, about ${Math.round(m.illumination * 100)}% illuminated (approximate)${weather.hoursSinceSunset != null ? ` · ${weather.hoursSinceSunset.toFixed(1)} hours since sunset` : ''}. ${safe(m.timesNote || '')} Cloud cover now ${c.cloudCover ?? '-'}% · humidity ${c.humidity ?? '-'}%.</p>
     <p class="muted">Source: <a class="detail-link" href="${safe(weather.sourceUrl)}" target="_blank" rel="noopener">Open-Meteo ↗</a> · ${safe(weather.timezone)} · fetched ${safe(weather.fetchedAt)}</p></details>`;
 }
-function renderData(){if(!data)return;const categoryValues=['Birds','Leaf miners','Gall formers','Other insects','Arachnids','Vascular plants','Nonvascular plants','Lichens','Other fungi','Mammals','Reptiles','Amphibians','Fish','Miscellaneous'];$('#category-select').innerHTML='<option value="all">All categories</option>'+categoryValues.map(x=>`<option>${x}</option>`).join('');$('#county-select').innerHTML='<option value="all">All 35 counties</option>'+data.counties.map(c=>`<option value="${safe(c.county+', '+c.state)}">${safe(c.county)}, ${c.state}</option>`).join('');renderCountyKey();renderList();renderRecent();renderTargets();applyHomepagePlan()}
+function renderData(){if(!data)return;const categoryValues=['Birds','Leaf miners','Gall formers','Other insects','Arachnids','Vascular plants','Nonvascular plants','Lichens','Other fungi','Mammals','Reptiles','Amphibians','Fish','Miscellaneous'];$('#category-select').innerHTML='<option value="all">All categories</option>'+categoryValues.map(x=>`<option>${x}</option>`).join('');$('#county-select').innerHTML='<option value="all">All 35 counties</option>'+data.counties.map(c=>`<option value="${safe(c.county+', '+c.state)}">${safe(c.county)}, ${c.state}</option>`).join('');renderCountyKey();renderList();renderRecent();renderTargets();renderSpeculative();applyHomepagePlan()}
 async function sync(force=false){if(installationBlank)return; // a blank installation never syncs: its configuration is incomplete by definition
   if(syncInFlight)return;syncInFlight=true;let cached=null;try{cached=await readCache();if(!force&&cached?.data&&Date.now()-cached.savedAt<CACHE_MAX_AGE){lastSyncError='';data=cached.data;renderData();return}syncState(false,true);lastSyncError='';setSyncMeta('Refreshing from iNaturalist…');data=await refreshData({config,mouStatuses:mouStatusMap,onProgress:p=>{setSyncMeta(`${p.label}: ${p.loaded.toLocaleString()}${p.total?` / ${p.total.toLocaleString()}`:''}`)}});renderData();findStale=true;const d=poolDiagnostics(data);if(data.persisted===false){lastSyncError=data.checkpointSaved===false?'Sync completed, but the new data could not be saved on this device, and the checkpoint could not be saved either; recovery after closing or reloading is not guaranteed.':'Sync completed, but the new data could not be saved on this device; it is shown now but will not persist, and the checkpoint was kept.';notify(`Sync complete · ${d.poolSize.toLocaleString()} species · Warning: not saved locally`)}else{lastSyncError='';notify(`Sync complete · ${d.poolSize.toLocaleString()} species`)}}catch(e){console.error(e);const stageText=e?.stage?` during ${e.stage}`:'';lastSyncError=e?.checkpointSaved===false?`Sync failed${stageText}: ${e?.message||e} · Warning: progress could not be saved on this device, so recovery after closing or reloading is not guaranteed.`:`Sync failed${stageText}: ${e?.message||e} · Progress so far is saved; Sync now resumes.`;if(cached?.data){data=cached.data;renderData();notify(`Sync failed${stageText} · Showing saved data; details in the status line`)}else{notify(`Sync failed${stageText} · See the status line for details`)}}finally{syncInFlight=false;lastSynced()}}
 
@@ -648,6 +726,18 @@ function startAnchorClock(){
   if (anchorClockTimer) clearInterval(anchorClockTimer);
   anchorClockTimer = setInterval(tick, 30000);
 }
+// The consolidated card's condition illustration (Stage 2B.1):
+// selected from the current weather code of the SAME forecast
+// response the card renders - no added fields, no added requests -
+// from the locally bundled set in assets/weather-illustrations/.
+// Unavailable or unmapped conditions get the neutral fallback.
+function setWeatherIllustration(code){
+  const img = $('#wx-illustration');
+  if (!img) return;
+  const ill = weatherIllustration(code);
+  img.src = ill.file;
+  img.alt = ill.label;
+}
 async function loadWeather(){
   if (installationBlank) return; // no configured area, so no weather location exists to show
   // The hero weather reads the ACTIVE geographic profile's weather
@@ -656,7 +746,7 @@ async function loadWeather(){
   // before; a profile without a complete context gets no weather panel
   // rather than another profile's weather.
   const ctx = activeWeatherContext();
-  if (!ctx) { seasonalTheme?.setSunTimes(null); const el = $('#wx-now'); if (el) el.textContent = 'Weather unavailable for this area'; return; }
+  if (!ctx) { seasonalTheme?.setSunTimes(null); setWeatherIllustration(null); const el = $('#wx-now'); if (el) el.textContent = 'Weather unavailable for this area'; return; }
   try{
     const params = new URLSearchParams({ latitude: String(ctx.latitude), longitude: String(ctx.longitude), current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m', hourly: 'temperature_2m,weather_code,wind_speed_10m', daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,wind_speed_10m_max', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', timezone: ctx.timezone, forecast_days: '2' });
     const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal: AbortSignal.timeout(10000) });
@@ -671,7 +761,8 @@ async function loadWeather(){
     $('#wx-sun').textContent = `Sunrise ${fmtTime(d.sunrise[0])} · Sunset ${fmtTime(d.sunset[0])}`;
     seasonalTheme?.setSunTimes({ sunrise: d.sunrise[0], sunset: d.sunset[0] });
     renderWeatherOutlook(w.hourly, ctx.timezone);
-  }catch{ seasonalTheme?.setSunTimes(null); const el = $('#wx-now'); if (el) el.textContent = 'Weather unavailable right now'; }
+    setWeatherIllustration(c.weather_code);
+  }catch{ seasonalTheme?.setSunTimes(null); setWeatherIllustration(null); const el = $('#wx-now'); if (el) el.textContent = 'Weather unavailable right now'; }
 }
 
 // Map viewer: clamp requested scale before calculating cursor-relative pan offsets.
@@ -720,11 +811,14 @@ async function init(){try{[config,colors,mou]=await Promise.all([fetch('data/con
   // shell's generic open.
   featureOpeners.set('find-a-species', openFind);
   featureActivators.set('unobserved-species', renderList);
+  featureActivators.set('speculative-species', renderSpeculative);
   featureActivators.set('recently-observed', renderRecent);
   featureActivators.set('saved-targets', renderTargets);
   // One generic binding for every shell entry point, discovered through
   // the data-feature-entry attribute - no per-feature listeners.
   $$('[data-feature-entry]').forEach(b=>b.addEventListener('click',()=>openFeature(b.getAttribute('data-feature-entry'))));
+  $('#species-tabs')?.addEventListener('keydown', handleSpeciesTabKeydown);
+  syncSpeciesTabA11y(lastTabFeatureId);
   $('#find-content').addEventListener('click',e=>{
     const modeBtn = e.target.closest('[data-find-mode]');
     if (modeBtn) { findMode = modeBtn.dataset.findMode; findNotice = ''; renderFind(); return; }
@@ -737,7 +831,7 @@ async function init(){try{[config,colors,mou]=await Promise.all([fetch('data/con
     }
   });
   ['#search','#county-select','#category-select','#establishment-select','#rarity-select','#sort-select','#month-filter'].forEach(s=>$(s).addEventListener('input',()=>{page=1;renderList()}));$('#target-search').addEventListener('input',renderTargets);$('#clear-filters').addEventListener('click',()=>{$('#search').value='';$('#county-select').value='all';$('#category-select').value='all';$('#establishment-select').value='all';$('#rarity-select').value='all';$('#sort-select').value='count';$('#month-filter').checked=false;page=1;renderList()});
-  document.addEventListener('click',e=>{const detail=e.target.closest('[data-detail]');if(detail)openDetail(detail.dataset.detail);const star=e.target.closest('[data-star]');if(star)toggleStar(star.dataset.star);const pg=e.target.closest('[data-page]');if(pg&&!pg.disabled){const v=pg.dataset.page;page=v==='prev'?page-1:v==='next'?page+1:Number(v);renderList();window.scrollTo({top:$('#list-view').offsetTop-20,behavior:'smooth'})}});
+  document.addEventListener('click',e=>{const detail=e.target.closest('[data-detail]');if(detail)openDetail(detail.dataset.detail);const star=e.target.closest('[data-star]');if(star)toggleStar(star.dataset.star);const starKey=e.target.closest('[data-star-key]');if(starKey)toggleTargetKey(starKey.dataset.starKey,starKey.dataset.starOrigin||'speculative');const pg=e.target.closest('[data-page]');if(pg&&!pg.disabled){const v=pg.dataset.page;page=v==='prev'?page-1:v==='next'?page+1:Number(v);renderList();window.scrollTo({top:$('#list-view').offsetTop-20,behavior:'smooth'})}});
   $('.dialog-close').addEventListener('click',()=>$('#detail-dialog').close());$('#detail-dialog').addEventListener('click',e=>{if(e.target===$('#detail-dialog'))$('#detail-dialog').close()});
   initMaps();initEasterEgg();updateHomeDashboard();initDisplayControls();renderSeason();
   // Seasonal banner presentation (Stage 2A aesthetic integration):

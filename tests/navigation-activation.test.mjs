@@ -41,10 +41,12 @@ function configuredContext(overrides = {}) {
 const defaultEntries = () => shellEntries(buildDefaultLayout(createFeatureRegistry()), createFeatureRegistry(), configuredContext());
 
 // The shell-managed view union, in the order the entries declare
-// them (registry order: Home, Discover, Information, Map, Recently
-// observed, Targets) - the order activationVisibility's hide lists
-// follow.
-const ALL_VIEWS = ['list-view', 'find-view', 'info-view', 'map-view', 'recent-view', 'targets-view'];
+// them (registry order: Home, Speculative, Find a Species,
+// Information, Map, Recently Found, Targets) - the order
+// activationVisibility's hide lists follow. (Stage 2B.1 added the
+// Speculative view and restored the Find a Species label; the
+// mechanism is Phase 2's, unchanged.)
+const ALL_VIEWS = ['list-view', 'speculative-view', 'find-view', 'info-view', 'map-view', 'recent-view', 'targets-view'];
 
 // --- activationVisibility: exact sets ---------------------------------------
 
@@ -52,6 +54,7 @@ test('activation: each built-in feature shows exactly its declared views and hid
   const entries = defaultEntries();
   const expected = {
     'unobserved-species': ['list-view'],
+    'speculative-species': ['speculative-view'],
     'recently-observed': ['recent-view'],
     'saved-targets': ['list-view', 'targets-view'],
     'find-a-species': ['find-view'],
@@ -76,7 +79,7 @@ test('activation: page -> tab closes the page view; tab -> page closes every tab
   assert.deepEqual(toTargets.show, ['list-view', 'targets-view']);
   assert.ok(toTargets.hide.includes('find-view') && toTargets.hide.includes('recent-view'));
   const toMap = activationVisibility(entries, 'area-map');
-  assert.deepEqual(toMap.hide, ['list-view', 'find-view', 'info-view', 'recent-view', 'targets-view']);
+  assert.deepEqual(toMap.hide, ['list-view', 'speculative-view', 'find-view', 'info-view', 'recent-view', 'targets-view']);
 });
 
 test('activation: the shared list view survives a Home <-> Targets switch and only that switch', () => {
@@ -117,8 +120,11 @@ test('activation: a synthetic feature activates through the same generic computa
 
 test('activation: tabViewVisibility keeps its established contract alongside the generalization', () => {
   const entries = defaultEntries();
-  assert.deepEqual(tabViewVisibility(entries, 'saved-targets'), { show: ['list-view', 'targets-view'], hide: ['recent-view'] });
-  assert.deepEqual(tabViewVisibility(entries, 'unobserved-species'), { show: ['list-view'], hide: ['recent-view', 'targets-view'] });
+  // Stage 2B.1: the tab union includes the Speculative view, so it
+  // joins the hide sets - the contract itself is unchanged.
+  assert.deepEqual(tabViewVisibility(entries, 'saved-targets'), { show: ['list-view', 'targets-view'], hide: ['speculative-view', 'recent-view'] });
+  assert.deepEqual(tabViewVisibility(entries, 'unobserved-species'), { show: ['list-view'], hide: ['speculative-view', 'recent-view', 'targets-view'] });
+  assert.deepEqual(tabViewVisibility(entries, 'speculative-species'), { show: ['speculative-view'], hide: ['list-view', 'recent-view', 'targets-view'] });
   // The generalization agrees with the tab contract on the tab-owned
   // views and additionally covers the page views.
   const gen = activationVisibility(entries, 'saved-targets');
@@ -179,7 +185,7 @@ function fakePage() {
     bar.appendChild(b);
   }
   const tabs = new FakeElement('nav');
-  for (const id of ['recently-observed', 'saved-targets']) {
+  for (const id of ['unobserved-species', 'speculative-species', 'recently-observed', 'saved-targets']) {
     const b = new FakeElement('button');
     b.setAttribute(ENTRY_ATTRIBUTE, id);
     tabs.appendChild(b);
@@ -189,6 +195,7 @@ function fakePage() {
   const main = new FakeElement('main');
   for (const [viewId, owners] of [
     ['list-view', 'unobserved-species saved-targets'],
+    ['speculative-view', 'speculative-species'],
     ['recent-view', 'recently-observed'],
     ['targets-view', 'saved-targets'],
     ['find-view', 'find-a-species'],
@@ -205,8 +212,13 @@ function fakePage() {
   return root;
 }
 const visibleViews = root => ALL_VIEWS.filter(id => !root.getElementById(id).classList.contains('hidden'));
-const activeEntries = root => root.querySelectorAll(`[${ENTRY_ATTRIBUTE}]`)
-  .filter(el => el.classList.contains('active')).map(el => el.getAttribute(ENTRY_ATTRIBUTE));
+// Stage 2B.1: unobserved-species has TWO entry points in the page
+// (the header bar's Home and the tab row's Unobserved), and the
+// shell's activation synchronizes `active` across every entry point
+// of the activated feature - so the invariant is stated per feature:
+// exactly one feature's entries are active.
+const activeEntries = root => [...new Set(root.querySelectorAll(`[${ENTRY_ATTRIBUTE}]`)
+  .filter(el => el.classList.contains('active')).map(el => el.getAttribute(ENTRY_ATTRIBUTE)))];
 
 test('applyActivation: Home -> Map -> Home restores exactly the Home presentation and active entry', () => {
   const entries = defaultEntries();
@@ -263,8 +275,12 @@ test('layout normalization: a layout saved in the morning order is normalized, o
       .map((featureId, order) => ({ featureId, enabled: true, order, settings: {} }))
   };
   const validated = validateLayout(stored, registry);
+  // Stage 2B.1: this pre-2B.1 layout has no Speculative entry, so
+  // the one-time introduction adds it enabled, directly after
+  // Unobserved; the primary pages normalize around it as before.
   assert.deepEqual(validated.features.map(f => f.featureId),
-    ['unobserved-species', 'find-a-species', 'information', 'area-map', 'recently-observed', 'saved-targets']);
+    ['unobserved-species', 'speculative-species', 'find-a-species', 'information', 'area-map', 'recently-observed', 'saved-targets']);
+  assert.equal(validated.features.find(f => f.featureId === 'speculative-species').enabled, true);
   // No storage-format or version change accompanies the normalization.
   assert.equal(validated.key, LAYOUT_KEY);
   assert.equal(validated.version, LAYOUT_VERSION);
@@ -309,10 +325,22 @@ test('layout normalization: appended (previously unseen) features join the norma
     ]
   };
   const validated = validateLayout(stored, registry);
+  // Stage 2B.1: Speculative was also unseen by this layout, so it is
+  // introduced enabled. The introduction splices it directly after
+  // Unobserved's appended position; the primary-page normalization
+  // then re-seats the four primary pages within the positions they
+  // occupy, which in this two-entry stored layout moves Unobserved
+  // to the front and Find a Species ahead of the introduced tab -
+  // leaving Speculative after Find a Species here. The introduction
+  // guarantees presence and enablement; final positions in a saved
+  // layout follow the established normalization (the default layout
+  // and ordinary saved layouts place Speculative directly after
+  // Unobserved, as pinned in the Stage 2B.1 test file).
   assert.deepEqual(validated.features.map(f => f.featureId),
-    ['unobserved-species', 'saved-targets', 'find-a-species', 'information', 'area-map', 'recently-observed']);
+    ['unobserved-species', 'saved-targets', 'find-a-species', 'speculative-species', 'information', 'area-map', 'recently-observed']);
   assert.equal(validated.features.find(f => f.featureId === 'information').enabled, true);
   assert.equal(validated.features.find(f => f.featureId === 'area-map').enabled, false);
+  assert.equal(validated.features.find(f => f.featureId === 'speculative-species').enabled, true);
 });
 
 test('layout normalization: the default layout already satisfies the rule (normalization is a no-op there)', () => {
