@@ -144,7 +144,7 @@ function boundedCachedData(data) {
       sourceObservationId: Number(loc.sourceObservationId) || null,
       sourceUrl: loc.sourceUrl || (loc.sourceObservationId ? `https://www.inaturalist.org/observations/${loc.sourceObservationId}` : null)
     })) : []
-  })).filter(f => f.taxonId && f.firstObserved);
+  })).filter(f => f.taxonId && f.firstObserved) : [];
   const compactIndex = pool.map(species => ({
     id: Number(species.id) || null,
     taxonId: Number(species.taxon?.id || species.id) || null,
