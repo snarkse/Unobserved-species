@@ -1,47 +1,160 @@
 /* Twin Cities Unobserved Species Search — data layer
- * Public iNaturalist API only. Pure pool logic is exported for deterministic tests.
+ * Public iNaturalist and GBIF sources. Pure pool logic is exported for deterministic tests.
  */
 import { buildUserProfile, buildProfileRegistry, PROFILES_KEY, createBlankInstallation, createBlankSessionState, createSessionState, configDefinesInstallation } from './profiles.js';
 import { createFeatureRegistry } from './features.js';
 import { LAYOUT_KEY, buildDefaultLayout, validateLayout } from './layout.js';
+import { passesSpeciesSearch } from './species-search.js';
+import { normalizeINatOccurrence, matchGbifTaxon, fetchGbifOccurrences, groupOccurrenceEvidence } from './occurrence-evidence.js';
 export { LAYOUT_KEY };
 
 export const API = 'https://api.inaturalist.org/v1';
 export const MIN_AREA_OBSERVATIONS = 3;
-export const RECENT_FINDS_START = '2026-11-21';
+// The fixed date is retained only as a migration reference for old caches.
+// New installations establish a per-user first-use baseline and keep it fixed.
+export const LEGACY_RECENT_FINDS_START = '2026-11-21';
+export const RECENT_FINDS_BACKFILL_DAYS = 7;
+export const OCCURRENCE_EVIDENCE_MAX_AGE = 14 * 24 * 60 * 60 * 1000;
 export const CACHE_KEY = 'tcus-data-v1';
 export const CHECKPOINT_KEY = 'tcus-checkpoint-v1';
-// Version 3 (taxonomic eligibility correction, 2026-11-30): checkpoints
-// written by earlier versions hold rank-filtered species_counts rows.
-// Resuming one into the corrected pipeline would silently mix the two
-// counting semantics, so the bump invalidates them through the
-// fingerprint below: an old checkpoint is discarded and the sync
-// restarts under the corrected semantics.
-// Version 4 (extension of the correction to personal observation
-// history, 2026-11-30): version-3 checkpoints hold a rank-filtered
-// 45-day observation scan and species-only Recent personal finds.
-// Resuming either into the extended pipeline would silently keep the
-// old recency and Recently Observed semantics, so the bump invalidates
-// them the same way.
-const CHECKPOINT_VERSION = 4;
+// Checkpoint versions advance when a change would make older saved batches
+// unsafe to resume. Version 6 bounds source fields and records page progress,
+// with profile-specific Recent Finds cursor and first-page detail semantics.
+const CHECKPOINT_VERSION = 6;
 
 // A checkpoint is only reused when it was written for exactly this
 // configuration: same observer, same counties (names and place IDs, in
 // order), and the same sync parameters. Anything else discards it. The
 // observer component is the User Profile's numeric iNaturalist ID,
 // supplied by the caller (see the user identity section below), so the
-// fingerprint format - and therefore the validity of checkpoints written
-// before Stage 1 - is unchanged for the existing installation. The first
-// component is CHECKPOINT_VERSION, bumped to 3 by the taxonomic
-// eligibility correction and to 4 by its extension to personal
-// observation history: checkpoints written under the rank-filtered
-// semantics are intentionally no longer valid (see CHECKPOINT_VERSION
-// above).
+// fingerprint format changes only through CHECKPOINT_VERSION: changing
+// observer, geographic coverage, or resume semantics invalidates old work.
 export function checkpointFingerprint(config, userId) {
   const counties = config.area.counties.map(c => `${c.county}, ${c.state}:${c.place_id}`).join('|');
-  return [CHECKPOINT_VERSION, userId, MIN_AREA_OBSERVATIONS, RECENT_FINDS_START, counties].join('::');
+  return [CHECKPOINT_VERSION, userId, MIN_AREA_OBSERVATIONS, RECENT_FINDS_BACKFILL_DAYS, counties].join('::');
 }
-export const CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
+// Keep cached occurrence data fresh for five hours before automatic refresh is due.
+export const CACHE_MAX_AGE = 5 * 60 * 60 * 1000;
+const RECENT_FINDS_STATE_KEY = userId => `tcus-recent-finds-v2:${userId}`;
+const DATA_CACHE_SCHEMA_VERSION = 4;
+
+// Source responses are larger than this application needs. Project them at
+// the cache boundary so checkpoints keep only consumed values and source IDs.
+function boundedTaxon(taxon) {
+  if (!taxon || typeof taxon !== 'object') return null;
+  const ancestors = Array.isArray(taxon.ancestors) ? taxon.ancestors.map(a => ({
+    id: Number(a.id) || null, rank: a.rank || null,
+    name: a.name || null, preferred_common_name: a.preferred_common_name || null
+  })) : [];
+  const statuses = Array.isArray(taxon.conservation_statuses) ? taxon.conservation_statuses.map(s => ({
+    status_name: s.status_name || null, status: s.status || null,
+    authority_name: s.authority?.name || s.authority_name || null
+  })) : [];
+  return {
+    id: Number(taxon.id) || null, rank: taxon.rank || null,
+    name: taxon.name || null, preferred_common_name: taxon.preferred_common_name || null,
+    observations_count: Number.isFinite(Number(taxon.observations_count)) ? Number(taxon.observations_count) : null,
+    ancestor_ids: Array.isArray(taxon.ancestor_ids) ? taxon.ancestor_ids.map(Number).filter(Number.isFinite) : [],
+    ancestors, iconic_taxon_name: taxon.iconic_taxon_name || null,
+    establishment_means: taxon.establishment_means || null,
+    conservation_statuses: statuses,
+    default_photo: taxon.default_photo ? {
+      medium_url: taxon.default_photo.medium_url || null,
+      square_url: taxon.default_photo.square_url || null
+    } : null
+  };
+}
+function boundedCountRows(rows) {
+  return (rows || []).map(row => ({ count: Number(row.count) || 0, taxon: boundedTaxon(row.taxon) })).filter(row => row.taxon?.id);
+}
+function boundedObservation(observation) {
+  if (!observation || typeof observation !== 'object') return null;
+  const placeIds = Array.isArray(observation.place_ids) ? observation.place_ids.map(Number).filter(Number.isFinite) : [];
+  return {
+    id: Number(observation.id) || null,
+    taxon: boundedTaxon(observation.taxon),
+    observed_on: observation.observed_on || null,
+    time_observed_at: observation.time_observed_at || null,
+    quality_grade: observation.quality_grade || null,
+    place_id: Number(observation.place_id) || null,
+    place_ids: placeIds,
+    place: observation.place ? { id: Number(observation.place.id) || null, name: observation.place.name || null } : null,
+    place_guess: observation.place_guess || null,
+    latitude: observation.latitude != null && observation.latitude !== '' && Number.isFinite(Number(observation.latitude)) ? Number(observation.latitude) : null,
+    longitude: observation.longitude != null && observation.longitude !== '' && Number.isFinite(Number(observation.longitude)) ? Number(observation.longitude) : null,
+    positional_accuracy: observation.positional_accuracy != null && observation.positional_accuracy !== '' && Number.isFinite(Number(observation.positional_accuracy)) ? Number(observation.positional_accuracy) : null,
+    uri: observation.uri || (observation.id ? `https://www.inaturalist.org/observations/${observation.id}` : null)
+  };
+}
+function boundedObservations(rows) { return (rows || []).map(boundedObservation).filter(row => row?.id && row.taxon?.id); }
+function boundedEvidenceRecord(record) {
+  if (!record || !/^[a-z][a-z0-9_-]{1,31}$/i.test(String(record.source || '')) || !record.sourceRecordId) return null;
+  return {
+    source: record.source, sourceRecordId: String(record.sourceRecordId),
+    sourceTaxonId: record.sourceTaxonId == null ? null : String(record.sourceTaxonId),
+    acceptedTaxonId: record.acceptedTaxonId == null ? null : String(record.acceptedTaxonId),
+    taxon: record.taxon ? Object.fromEntries(Object.entries(record.taxon).filter(([key])=>['id','acceptedId','name','commonName','acceptedName','rank','ancestorIds'].includes(key))) : null,
+    eventDate: record.eventDate || null, eventDateTime: record.eventDateTime || null,
+    qualityGrade: record.qualityGrade || null,
+    countryCode: record.countryCode || null, stateProvince: record.stateProvince || null,
+    county: record.county || null, locality: record.locality || null,
+    placeId: record.placeId ?? null, placeIds: Array.isArray(record.placeIds) ? record.placeIds : [],
+    latitude: record.latitude ?? null, longitude: record.longitude ?? null,
+    coordinateUncertaintyMeters: record.coordinateUncertaintyMeters ?? null,
+    basisOfRecord: record.basisOfRecord || null, occurrenceStatus: record.occurrenceStatus || null,
+    datasetKey: record.datasetKey || null, datasetName: record.datasetName || null,
+    externalOccurrenceId: record.externalOccurrenceId || null,
+    issueCodes: Array.isArray(record.issueCodes) ? record.issueCodes : [],
+    sourceUrl: record.sourceUrl || null, retrievedAt: record.retrievedAt || null
+  };
+}
+function boundedCachedData(data) {
+  if (!data || typeof data !== 'object') return data;
+  const legacyFullTaxonomy = Number(data.cacheSchemaVersion || 0) < 4;
+  const pool = Array.isArray(data.pool) ? data.pool.map(s => ({
+    ...s, taxon: boundedTaxon(s.taxon),
+    detailLoaded: s.detailLoaded ?? legacyFullTaxonomy,
+    conservationStatuses: Array.isArray(s.conservationStatuses) ? s.conservationStatuses.map(status => ({
+      status_name: status.status_name || null, status: status.status || null,
+      authority_name: status.authority?.name || status.authority_name || null
+    })) : []
+  })) : [];
+  const recentFinds = Array.isArray(data.recentFinds) ? data.recentFinds.map(f => ({
+    key: f.key || (f.taxonId ? `inat:${f.taxonId}` : null),
+    taxonId: Number(f.taxonId || f.taxon?.id) || null,
+    taxon: boundedTaxon(f.taxon),
+    taxonDetailLoaded: f.taxonDetailLoaded === true,
+    identifiedAs: f.identifiedAs ? {
+      id: Number(f.identifiedAs.id) || null, name: f.identifiedAs.name || null,
+      preferred_common_name: f.identifiedAs.preferred_common_name || null,
+      rank: f.identifiedAs.rank || null
+    } : null,
+    firstObserved: f.firstObserved || null, county: f.county || null,
+    observationId: Number(f.observationId) || null,
+    source: f.source || 'iNaturalist', sourceRecordId: String(f.sourceRecordId || f.observationId || ''),
+    sourceTaxonId: f.sourceTaxonId == null ? String(f.taxonId || f.taxon?.id || '') : String(f.sourceTaxonId),
+    observationUrl: f.observationUrl || (f.observationId ? `https://www.inaturalist.org/observations/${f.observationId}` : null),
+    occurrenceEvidence: Array.isArray(f.occurrenceEvidence) ? f.occurrenceEvidence.map(boundedEvidenceRecord).filter(Boolean) : [],
+    locations: Array.isArray(f.locations) ? f.locations.map(loc => ({
+      profileId: loc.profileId || null, countyKey: loc.countyKey || null,
+      placeId: Number(loc.placeId) || null, placeGuess: loc.placeGuess || null,
+      latitude: loc.latitude ?? null, longitude: loc.longitude ?? null,
+      positionalAccuracy: loc.positionalAccuracy ?? null,
+      observedOn: loc.observedOn || null,
+      sourceObservationId: Number(loc.sourceObservationId) || null,
+      sourceUrl: loc.sourceUrl || (loc.sourceObservationId ? `https://www.inaturalist.org/observations/${loc.sourceObservationId}` : null)
+    })) : []
+  })).filter(f => f.taxonId && f.firstObserved);
+  const compactIndex = pool.map(species => ({
+    id: Number(species.id) || null,
+    taxonId: Number(species.taxon?.id || species.id) || null,
+    commonName: species.commonName || species.taxon?.preferred_common_name || null,
+    scientificName: species.scientificName || species.taxon?.name || null,
+    category: species.category || species.taxon?.iconic_taxon_name || null,
+    photoUrl: species.photo || species.taxon?.default_photo?.square_url || null
+  })).filter(row => row.id);
+  return { ...data, cacheSchemaVersion: DATA_CACHE_SCHEMA_VERSION, snapshotState: 'complete', pool, recentFinds, compactIndex };
+}
 export { PROFILES_KEY };
 
 // --- User identity (Stage 1) ---------------------------------------------
@@ -352,6 +465,7 @@ export function buildPool({ countyRows, globalObservedIds, monthRows = [], recen
         conservationStatuses: taxon.conservation_statuses || [],
         mouStatus: taxon.iconic_taxon_name === 'Aves' ? status : null,
         ancestorsSearch: (taxon.ancestors || []).flatMap(a => [a.name, a.preferred_common_name]).filter(Boolean),
+        detailLoaded: false,
         photo: taxon.default_photo?.medium_url || taxon.default_photo?.square_url || null,
         taxonUrl: `https://www.inaturalist.org/taxa/${taxon.id}`
       };
@@ -367,10 +481,7 @@ export function applyAreaMode(pool, countyKey = 'all') {
 }
 
 export function passesSearch(species, query) {
-  if (!query?.trim()) return true;
-  const q = query.trim().toLocaleLowerCase();
-  return [species.commonName, species.scientificName, ...(species.ancestorsSearch || [])]
-    .filter(Boolean).some(v => String(v).toLocaleLowerCase().includes(q));
+  return passesSpeciesSearch(species, query);
 }
 
 export function currentMonthName(date = new Date()) {
@@ -517,7 +628,7 @@ export async function apiGet(path, params = {}, signal, { timeoutMs = REQUEST_TI
   }
 }
 
-async function allPages(path, params, { signal, onProgress, label, maxPages = Infinity } = {}) {
+async function allPages(path, params, { signal, onProgress, label, maxPages = Infinity, resumeState = null, onPage = null } = {}) {
   // iNaturalist refuses offset pagination past a 10,000-result window
   // (page x per_page), answering 403 "Result window is too large" - the
   // 45-day scan holds ~12,800 rows, so plain paging can never finish it.
@@ -529,14 +640,17 @@ async function allPages(path, params, { signal, onProgress, label, maxPages = In
   // Every other endpoint keeps plain page numbering.
   const sliding = path === 'observations';
   const effectiveParams = sliding ? { ...params, order_by: 'id', order: 'asc' } : params;
-  let page = 1, total = 0, results = [], idAbove = null, totalKnown = false, requests = 0, hitLimit = false;
+  let page = resumeState?.nextPage || 1, total = resumeState?.total || 0;
+  let results = [...(resumeState?.results || [])], idAbove = resumeState?.idAbove ?? null;
+  let totalKnown = !!resumeState?.totalKnown, requests = resumeState?.requests || 0, runRequests = 0, hitLimit = false;
   while (true) {
     // Page stays 1 in sliding mode, so a finite maxPages needs its own
     // request counter there; page numbering already enforces it otherwise.
     // (No current caller passes a finite maxPages; this keeps the parameter
     // honest in both modes if one ever does.)
-    if (sliding ? requests >= maxPages : page > maxPages) { hitLimit = true; break; }
+    if (runRequests >= maxPages || (!sliding && page > maxPages)) { hitLimit = true; break; }
     requests++;
+    runRequests++;
     const query = { ...effectiveParams, per_page: 200, page: sliding ? 1 : page };
     if (sliding && idAbove !== null) query.id_above = idAbove;
     const data = await apiGet(path, query, signal);
@@ -552,6 +666,7 @@ async function allPages(path, params, { signal, onProgress, label, maxPages = In
     onProgress?.({ label, loaded: results.length, total });
     if (batch.length < 200) break;
     if (!sliding && results.length >= total) break;
+    let nextPage=page;
     if (sliding) {
       const lastId = Number(batch[batch.length - 1]?.id);
       // A full page whose last id is missing or does not advance means the
@@ -561,13 +676,16 @@ async function allPages(path, params, { signal, onProgress, label, maxPages = In
         throw new Error(`Sliding-window paging on ${path} stalled: a full page ended at id ${String(batch[batch.length - 1]?.id)}, which does not advance past ${idAbove ?? 0}`);
       }
       idAbove = lastId;
-    } else page++;
+    } else { page++; nextPage=page; }
+    const complete = batch.length < 200 || (!sliding && results.length >= total);
+    await onPage?.({ batch, nextPage, total, totalKnown, idAbove, requests, resultsCount: results.length, complete });
+    if (complete) break;
     await new Promise(r => setTimeout(r, 180));
   }
   // Reaching the request limit in sliding mode while rows may still be
   // outstanding must not return a partial dataset as if it were complete.
-  if (hitLimit && sliding && !(totalKnown && results.length >= total)) {
-    throw new Error(`Sliding-window paging on ${path} reached the ${maxPages}-request limit with results still outstanding`);
+  if (hitLimit) {
+    throw new Error(`Paging on ${path} reached the ${maxPages}-request limit with results still outstanding`);
   }
   return results;
 }
@@ -603,37 +721,61 @@ function openCacheDB() {
     request.onerror = () => reject(request.error);
   });
 }
-export async function readCache() {
+export async function readCache(key = CACHE_KEY) {
+  let indexedValue = null;
   try {
     const db = await openCacheDB();
-    return await new Promise((resolve, reject) => {
-      const req = db.transaction('cache','readonly').objectStore('cache').get(CACHE_KEY);
+    indexedValue = await new Promise((resolve, reject) => {
+      const req = db.transaction('cache','readonly').objectStore('cache').get(key);
       req.onsuccess = () => resolve(req.result || null); req.onerror = () => reject(req.error);
     });
-  } catch {
-    try { return JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch { return null; }
+  } catch {}
+  let localValue = null;
+  try { localValue = JSON.parse(localStorage.getItem(key) || 'null'); } catch {}
+  // A completed fallback write may be newer than IndexedDB if that store
+  // became unavailable. Select the newest whole snapshot, never merge them.
+  let value = !indexedValue || (localValue?.savedAt || 0) > (indexedValue?.savedAt || 0) ? localValue : indexedValue;
+  if (!value?.data) return null;
+  if (value.data.cacheSchemaVersion !== DATA_CACHE_SCHEMA_VERSION) {
+    value = { ...value, data: boundedCachedData(value.data) };
+    await storeCacheValue(value, key); // preserve the original savedAt time during migration
   }
+  return value;
 }
-export async function writeCache(data) {
-  const value = { savedAt: Date.now(), data };
+async function storeCacheValue(value, key = CACHE_KEY) {
   try {
     const db = await openCacheDB();
     await new Promise((resolve,reject) => {
-      const tx = db.transaction('cache','readwrite'); tx.objectStore('cache').put(value,CACHE_KEY);
+      const tx = db.transaction('cache','readwrite'); tx.objectStore('cache').put(value,key);
       tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
     });
     return true;
   } catch (e) {
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(value)); return true; }
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
     catch { console.warn('Browser cache quota exceeded', e); return false; }
   }
 }
+export async function writeCache(data, key = CACHE_KEY) {
+  if (!isCompleteSnapshot(data)) return false;
+  return storeCacheValue({ savedAt: Date.now(), data: boundedCachedData(data) }, key);
+}
 
-async function readCheckpoint() {
+function isCompleteSnapshot(data) {
+  if (!data || !Array.isArray(data.counties) || !data.counties.length || !Array.isArray(data.pool) || !Array.isArray(data.recentFinds)) return false;
+  const ids = new Set();
+  for (const species of data.pool) {
+    const id = Number(species?.id);
+    if (!Number.isInteger(id) || id <= 0 || ids.has(id)) return false;
+    ids.add(id);
+  }
+  return data.diagnostics?.poolSize === data.pool.length;
+}
+
+async function readCheckpoint(key = CHECKPOINT_KEY) {
   try {
     const db = await openCacheDB();
     const value = await new Promise((resolve, reject) => {
-      const req = db.transaction('cache','readonly').objectStore('cache').get(CHECKPOINT_KEY);
+      const req = db.transaction('cache','readonly').objectStore('cache').get(key);
       req.onsuccess = () => resolve(req.result || null); req.onerror = () => reject(req.error);
     });
     if (!value || Date.now() - (value.savedAt || 0) > CACHE_MAX_AGE) return null;
@@ -644,21 +786,21 @@ async function readCheckpoint() {
 // write must not break the sync, but it is never silent: the result is
 // tracked by the caller and reported, because recovery after a reload is
 // only guaranteed when this returns true.
-async function writeCheckpoint(data) {
+async function writeCheckpoint(data, key = CHECKPOINT_KEY) {
   try {
     const db = await openCacheDB();
     await new Promise((resolve, reject) => {
-      const tx = db.transaction('cache','readwrite'); tx.objectStore('cache').put({ savedAt: Date.now(), data }, CHECKPOINT_KEY);
+      const tx = db.transaction('cache','readwrite'); tx.objectStore('cache').put({ savedAt: Date.now(), data }, key);
       tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
     });
     return true;
   } catch { return false; }
 }
-async function clearCheckpoint() {
+async function clearCheckpoint(key = CHECKPOINT_KEY) {
   try {
     const db = await openCacheDB();
     await new Promise((resolve, reject) => {
-      const tx = db.transaction('cache','readwrite'); tx.objectStore('cache').delete(CHECKPOINT_KEY);
+      const tx = db.transaction('cache','readwrite'); tx.objectStore('cache').delete(key);
       tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
     });
   } catch { /* ignore */ }
@@ -760,6 +902,219 @@ async function writeRecord(key, value) {
     try { localStorage.setItem(key, JSON.stringify(value)); return true; }
     catch { console.warn('Record could not be saved', key, e); return false; }
   }
+}
+
+// Future login integration calls this once when authentication succeeds.
+// The first timestamp never advances when the user returns later.
+export async function recordFirstLoginAt(userId, loggedInAt = new Date()) {
+  const key = RECENT_FINDS_STATE_KEY(userId);
+  const existing = await readRecord(key);
+  if (existing?.firstLoginAt) return existing.firstLoginAt;
+  const timestamp = Number.isFinite(Date.parse(loggedInAt)) ? new Date(loggedInAt) : new Date();
+  const state = existing?.version === 2 ? existing : {
+    version: 2, userId: Number(userId), firstLoginAt: timestamp.toISOString(),
+    backfillStart: new Date(timestamp.getTime() - RECENT_FINDS_BACKFILL_DAYS * 86400000).toISOString().slice(0,10),
+    lastScannedAt: null, lastObservationId: 0, finds: {}
+  };
+  if (!state.firstLoginAt) state.firstLoginAt = timestamp.toISOString();
+  if (!state.backfillStart) state.backfillStart = new Date(Date.parse(state.firstLoginAt) - RECENT_FINDS_BACKFILL_DAYS * 86400000).toISOString().slice(0,10);
+  await writeRecord(key, state);
+  return state.firstLoginAt;
+}
+
+function evidenceScopeHash(value) {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
+  return (hash >>> 0).toString(16);
+}
+
+const TAXON_DETAIL_CACHE_KEY = taxonId => `tcus-taxon-detail-v1:${Number(taxonId)}`;
+function applyTaxonDetails(species, taxon) {
+  if (!taxon) return species;
+  const bounded = boundedTaxon(taxon);
+  return {
+    ...species, taxon: bounded,
+    commonName: bounded.preferred_common_name || bounded.name || species.commonName,
+    scientificName: bounded.name || species.scientificName,
+    category: categoryForTaxon(bounded),
+    establishment: bounded.establishment_means || null,
+    introduced: ['introduced','invasive'].includes(String(bounded.establishment_means || '').toLowerCase()),
+    conservationStatuses: bounded.conservation_statuses || [],
+    ancestorsSearch: (bounded.ancestors || []).flatMap(ancestor => [ancestor.name,ancestor.preferred_common_name]).filter(Boolean),
+    photo: bounded.default_photo?.medium_url || bounded.default_photo?.square_url || null,
+    taxonUrl: `https://www.inaturalist.org/taxa/${bounded.id}`,
+    detailLoaded: true
+  };
+}
+
+// Full inaturalist taxon detail is global to the taxon, while counts and
+// locality stay in the caller's geographic snapshot. Fetch only requested
+// IDs, persist bounded detail records independently, and return a new pool.
+export async function loadSpeciesDetails(data, taxonIds, { signal, onProgress } = {}) {
+  if (!data?.pool || !Array.isArray(taxonIds)) throw new Error('Species details need a loaded pool and a list of taxon IDs.');
+  const ids = [...new Set(taxonIds.map(Number).filter(id => Number.isInteger(id) && id > 0))];
+  const existing = new Map(data.pool.map(species => [Number(species.id), species]));
+  const details = new Map();
+  const cached = await mapLimit(ids, 12, async id => [id, await readRecord(TAXON_DETAIL_CACHE_KEY(id))]);
+  for (const [id, entry] of cached) {
+    const age = entry?.retrievedAt ? Date.now() - Date.parse(entry.retrievedAt) : Infinity;
+    if (entry?.taxon?.id && age >= 0 && age < OCCURRENCE_EVIDENCE_MAX_AGE) details.set(id, entry.taxon);
+  }
+  let completed = details.size;
+  let missing = ids.filter(id => !details.has(id));
+  const chunks = [];
+  for (let i = 0; i < missing.length; i += 100) chunks.push(missing.slice(i, i + 100));
+  const results = await mapLimit(chunks, 2, async (batch, index) => {
+    const response = await apiGet('taxa', { taxon_id: batch.join(','), per_page: 200, include_ancestors: true }, signal);
+    const taxa = (response.results || []).map(boundedTaxon).filter(taxon => taxon?.id);
+    await Promise.all(taxa.map(taxon => writeRecord(TAXON_DETAIL_CACHE_KEY(taxon.id), { retrievedAt: new Date().toISOString(), taxon })));
+    completed += taxa.length;
+    onProgress?.({ label: 'Species details', loaded: Math.min(ids.length, completed), total: ids.length, batch: index + 1, batches: chunks.length });
+    return taxa;
+  });
+  for (const taxon of results.flat()) details.set(Number(taxon.id), taxon);
+  missing = ids.filter(id => !details.has(id));
+  const pool = data.pool.map(species => details.has(Number(species.id))
+    ? applyTaxonDetails(species, details.get(Number(species.id)))
+    : species);
+  return { ...data, pool, detailLoad: { requested: ids.length, loaded: ids.length - missing.length, missingIds: missing } };
+}
+
+async function loadINatOccurrenceEvidence({ taxon, profileId = 'default', placeIds = [], signal, maxPages = 1, onProgress } = {}) {
+  const taxonId = Number(taxon?.id ?? taxon?.taxon?.id);
+  const places = [...new Set(placeIds.map(Number).filter(Number.isInteger))].sort((a,b)=>a-b);
+  if (!taxonId || !places.length) return { source: 'inat', status: 'unavailable', records: [], total: 0, error: 'An iNaturalist taxon ID and county place IDs are required.' };
+  const cacheKey = `tcus-inat-occurrence-v1:${profileId}:${taxonId}:${places.join(',')}`;
+  const cached = await readRecord(cacheKey);
+  const cacheAge = cached?.retrievedAt ? Date.now() - Date.parse(cached.retrievedAt) : Infinity;
+  const cacheTtl = cached?.status === 'complete' ? OCCURRENCE_EVIDENCE_MAX_AGE : cached?.status === 'partial' ? 6 * 60 * 60 * 1000 : 15 * 60 * 1000;
+  if (cached && cacheAge >= 0 && cacheAge < cacheTtl) return cached;
+  const pageLimit = Math.max(1, Math.min(3, Number(maxPages) || 1));
+  const records = [];
+  let total = 0;
+  try {
+    for (let page = 1; page <= pageLimit; page++) {
+      const response = await apiGet('observations', {
+        taxon_id: taxonId, place_id: places.join(','), per_page: 200, page,
+        order_by: 'observed_on', order: 'desc'
+      }, signal);
+      total = Number(response.total_results) || 0;
+      records.push(...(response.results || []).map(row => normalizeINatOccurrence(row)).filter(Boolean));
+      onProgress?.({ loaded: records.length, total, page, pageLimit });
+      if ((response.results || []).length < 200 || records.length >= total) break;
+    }
+    const result = {
+      source: 'inat', status: records.length >= total ? 'complete' : 'partial', records, total,
+      pages: Math.ceil(records.length / 200), retrievedAt: new Date().toISOString(), profileId
+    };
+    await writeRecord(cacheKey, result);
+    return result;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    const result = {
+      source: 'inat', status: records.length ? 'partial' : 'unavailable', records, total,
+      error: String(error?.message || error), retrievedAt: new Date().toISOString(), profileId
+    };
+    await writeRecord(cacheKey, result);
+    return result;
+  }
+}
+
+// Load normalized GBIF records for a taxon only when a downstream feature
+// needs them. This avoids a thousands-of-requests bulk crawl at startup.
+// Geographic scope is part of the cache key; matching is exact-only so an
+// uncertain name match cannot silently broaden a species query.
+export async function loadGbifOccurrenceEvidence({ taxon, geometry, profileId = 'default', signal, onProgress, maxPages = 1 } = {}) {
+  const scientificName = taxon?.scientificName || taxon?.name || taxon?.taxon?.name;
+  const sourceTaxonId = taxon?.id ?? taxon?.taxon?.id ?? null;
+  const cacheKey = `tcus-gbif-occurrence-v1:${profileId}:${sourceTaxonId || evidenceScopeHash(String(scientificName || ''))}:${evidenceScopeHash(String(geometry || ''))}`;
+  const cached = await readRecord(cacheKey);
+  const age = cached?.retrievedAt ? Date.now() - Date.parse(cached.retrievedAt) : Infinity;
+  const keepFor = cached?.status === 'complete' ? OCCURRENCE_EVIDENCE_MAX_AGE : cached?.status === 'partial' ? 6 * 60 * 60 * 1000 : 15 * 60 * 1000;
+  if (cached && age >= 0 && age < keepFor) return cached;
+  if (!geometry || !scientificName) return { source: 'gbif', status: 'unavailable', records: [], retrievedAt: new Date().toISOString(), error: 'Taxon name or county geometry is unavailable.' };
+
+  const matchResult = await matchGbifTaxon(scientificName, { signal });
+  let result;
+  if (matchResult.status !== 'available' || matchResult.match?.matchType !== 'EXACT' || matchResult.match?.rank !== 'SPECIES') {
+    result = {
+      source: 'gbif', status: matchResult.status === 'unavailable' ? 'unavailable' : 'unresolved',
+      taxonMatch: matchResult.match || null, records: [], total: 0,
+      error: matchResult.reason || (matchResult.match ? 'GBIF did not return an exact species-level taxon match.' : null),
+      retrievedAt: new Date().toISOString(), profileId
+    };
+  } else {
+    const fetched = await fetchGbifOccurrences({
+      taxonKey: matchResult.match.sourceTaxonId, geometry, maxPages, signal, onProgress
+    });
+    const grouped = groupOccurrenceEvidence(fetched.records || []);
+    result = {
+      source: 'gbif', status: fetched.status, taxonMatch: matchResult.match,
+      records: fetched.records || [], recordGroups: grouped, total: fetched.total || 0,
+      pages: fetched.pages || 0, error: fetched.error || null,
+      retrievedAt: new Date().toISOString(), profileId
+    };
+  }
+  const bounded = {
+    ...result,
+    records: (result.records || []).map(boundedEvidenceRecord).filter(Boolean),
+    recordGroups: (result.recordGroups || []).map(group => ({
+      evidenceKey: group.evidenceKey, matchBasis: group.matchBasis,
+      sourceRecordIds: group.records.map(record => `${record.source}:${record.sourceRecordId}`)
+    }))
+  };
+  await writeRecord(cacheKey, bounded);
+  return bounded;
+}
+
+// Add a source by registering a loader that returns normalized records and an
+// explicit complete/partial/unavailable/unresolved status. The aggregator
+// keeps each source's status separate and only groups records by exact source
+// IDs or an explicit cross-source identifier.
+const occurrenceSourceAdapters = new Map([
+  ['inat', loadINatOccurrenceEvidence],
+  ['gbif', loadGbifOccurrenceEvidence]
+]);
+export function registerOccurrenceSourceAdapter(sourceId, loader) {
+  const key = String(sourceId || '').trim().toLowerCase();
+  if (!/^[a-z][a-z0-9_-]{1,31}$/.test(key) || typeof loader !== 'function') throw new Error('Occurrence source needs a short stable ID and a loader function.');
+  occurrenceSourceAdapters.set(key, loader);
+  return () => { if (occurrenceSourceAdapters.get(key) === loader) occurrenceSourceAdapters.delete(key); };
+}
+export async function loadOccurrenceEvidence({ taxon, geometry, profileId = 'default', sourceIds = ['gbif'], signal, onProgress, sourceOptions = {} } = {}) {
+  const sources = {};
+  const records = [];
+  for (const sourceId of [...new Set(sourceIds.map(id => String(id).toLowerCase()))]) {
+    const loader = occurrenceSourceAdapters.get(sourceId);
+    if (!loader) {
+      sources[sourceId] = { source: sourceId, status: 'unavailable', records: [], total: 0, error: 'This source is not configured.' };
+      continue;
+    }
+    try {
+      const result = await loader({ taxon, geometry, profileId, signal, ...sourceOptions[sourceId], onProgress: progress => onProgress?.({ source: sourceId, ...progress }) });
+      const bounded = {
+        source: sourceId,
+        status: ['complete','partial','unavailable','unresolved'].includes(result?.status) ? result.status : 'unavailable',
+        records: (result?.records || []).map(boundedEvidenceRecord).filter(Boolean),
+        total: Number(result?.total) || 0,
+        retrievedAt: result?.retrievedAt || new Date().toISOString(),
+        profileId,
+        taxonMatch: result?.taxonMatch || null,
+        pages: Number(result?.pages) || 0,
+        error: result?.error || null
+      };
+      sources[sourceId] = bounded;
+      records.push(...bounded.records);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      sources[sourceId] = { source: sourceId, status: 'unavailable', records: [], total: 0, retrievedAt: new Date().toISOString(), profileId, error: String(error?.message || error) };
+    }
+  }
+  const states = Object.values(sources).map(source => source.status);
+  const status = states.length && states.every(state => state === 'complete') ? 'complete'
+    : states.some(state => state === 'complete' || state === 'partial') ? 'partial'
+    : states.includes('unresolved') ? 'unresolved' : 'unavailable';
+  return { status, profileId, taxonId: taxon?.id ?? taxon?.taxon?.id ?? null, sources, records, recordGroups: groupOccurrenceEvidence(records), retrievedAt: new Date().toISOString() };
 }
 
 // --- Homepage layout persistence (Stage 2A) ----------------------------------
@@ -883,13 +1238,14 @@ export function refreshData(args = {}) {
   return activeRefresh;
 }
 
-async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } = {}, sharedState = { checkpointSaved: false }) {
+async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal, geographicProfileId = null, firstLoginAt = null, cacheKey = CACHE_KEY, checkpointKey = CHECKPOINT_KEY } = {}, sharedState = { checkpointSaved: false }) {
   // The User Profile is resolved from this run's configuration, and its
   // numeric ID drives every user-specific request below and the
   // checkpoint fingerprint.
   const profile = configureUserProfile(config);
   const userId = profile.inaturalistUserId;
   const counties = config.area.counties.map(c => ({ ...c, key: `${c.county}, ${c.state}` }));
+  onProgress?.({ label: 'Gathering species', loaded: Object.keys(checkpoint.countyRows || {}).length, total: counties.length, unit: 'counties' });
   // Checkpointing: each phase's results are saved to IndexedDB as soon as the
   // phase (or county, for the per-county phases) completes. If the sync fails
   // partway, the checkpoint is preserved and the next Sync now resumes from
@@ -898,33 +1254,54 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
   // cache, and ignored once it is older than CACHE_MAX_AGE or was written
   // for a different configuration (see checkpointFingerprint).
   const fingerprint = checkpointFingerprint(config, userId);
-  let checkpoint = await readCheckpoint();
+  let checkpoint = await readCheckpoint(checkpointKey);
   if (!checkpoint || checkpoint.fingerprint !== fingerprint) checkpoint = { fingerprint };
   else sharedState.checkpointSaved = true; // a valid stored checkpoint was read and accepted
   let checkpointWrite = Promise.resolve();
-  const saveCheckpoint = () => { checkpointWrite = checkpointWrite.then(async () => { sharedState.checkpointSaved = await writeCheckpoint(checkpoint); }); return checkpointWrite; };
+  const saveCheckpoint = () => { checkpointWrite = checkpointWrite.then(async () => { sharedState.checkpointSaved = await writeCheckpoint(checkpoint, checkpointKey); }); return checkpointWrite; };
+  const checkpointedPages = async (key, path, params, label, project) => {
+    checkpoint.pageProgress ||= {};
+    const resumeState = checkpoint.pageProgress[key] || null;
+    const rows = await allPages(path, params, {
+      signal, onProgress, label, resumeState,
+      onPage: async batchState => {
+        const previous = checkpoint.pageProgress[key]?.results || [];
+        checkpoint.pageProgress[key] = {
+          results: [...previous, ...project(batchState.batch)],
+          nextPage: batchState.nextPage, total: batchState.total,
+          totalKnown: batchState.totalKnown, idAbove: batchState.idAbove,
+          requests: batchState.requests
+        };
+        await saveCheckpoint();
+      }
+    });
+    delete checkpoint.pageProgress[key];
+    await saveCheckpoint();
+    return project(rows);
+  };
 
   if (!checkpoint.countyRows) checkpoint.countyRows = {};
   const countyRows = await mapLimit(counties, 3, async county => {
     if (checkpoint.countyRows[county.key]) return { county, rows: checkpoint.countyRows[county.key] };
-    const rows = await stage(`${county.county} Research Grade`, () => allPages('observations/species_counts', {
+    const rows = await stage(`${county.county} Research Grade`, () => checkpointedPages(`county:${county.key}`,'observations/species_counts', {
       place_id: county.place_id, quality_grade: 'research'
-    }, { signal, onProgress, label: `${county.county} Research Grade` }));
+    }, `${county.county} Research Grade`, boundedCountRows));
     checkpoint.countyRows[county.key] = rows;
     await saveCheckpoint();
+    onProgress?.({ label: 'County data ready', loaded: Object.keys(checkpoint.countyRows).length, total: counties.length, unit: 'counties' });
     return { county, rows };
   });
   if (!checkpoint.globalObserved) {
-    checkpoint.globalObserved = await stage('Global observer exclusion', () => allPages('observations/species_counts', {
+    checkpoint.globalObserved = await stage('Global observer exclusion', () => checkpointedPages('global-observed','observations/species_counts', {
       user_id: userId
-    }, { signal, onProgress, label: 'Global observer exclusion' }));
+    }, 'Global observer exclusion', boundedCountRows));
     await saveCheckpoint();
   }
   const globalObserved = checkpoint.globalObserved;
   if (!checkpoint.userArea) {
-    checkpoint.userArea = await stage('Observer in-area species', () => allPages('observations/species_counts', {
+    checkpoint.userArea = await stage('Observer in-area species', () => checkpointedPages('user-area','observations/species_counts', {
       user_id: userId, place_id: counties.map(c => c.place_id).join(',')
-    }, { signal, onProgress, label: 'Observer in-area species' }));
+    }, 'Observer in-area species', boundedCountRows));
     await saveCheckpoint();
   }
   const userArea = checkpoint.userArea;
@@ -934,9 +1311,9 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
   if (!checkpoint.monthRows || checkpoint.monthKey !== monthKey) { checkpoint.monthRows = {}; checkpoint.monthKey = monthKey; }
   const monthRows = await mapLimit(counties, 3, async county => {
     if (checkpoint.monthRows[county.key]) return { county, rows: checkpoint.monthRows[county.key] };
-    const rows = await stage(`${county.county} month ${month}`, () => allPages('observations/species_counts', {
+    const rows = await stage(`${county.county} month ${month}`, () => checkpointedPages(`month:${monthKey}:${county.key}`,'observations/species_counts', {
       place_id: county.place_id, quality_grade: 'research', month
-    }, { signal, onProgress, label: `${county.county} month ${month}` }));
+    }, `${county.county} month ${month}`, boundedCountRows));
     checkpoint.monthRows[county.key] = rows;
     await saveCheckpoint();
     return { county, rows };
@@ -972,7 +1349,7 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
     for (let i = 0; i < missingList.length; i += 100) {
       const batch = missingList.slice(i, i + 100);
       const x = await stage('Taxon resolution', () => apiGet('taxa', { taxon_id: batch.join(','), per_page: 200 }, signal));
-      for (const t of x.results || []) { checkpoint.taxonInfo[Number(t.id)] = t; taxonInfo.set(Number(t.id), t); }
+      for (const raw of x.results || []) { const t = boundedTaxon(raw); if (t?.id) { checkpoint.taxonInfo[Number(t.id)] = t; taxonInfo.set(Number(t.id), t); } }
     }
     if (missingList.length) await saveCheckpoint();
   }
@@ -991,10 +1368,11 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
     // attribute their recency to the parent species. Rows that resolve
     // to no species are ignored there, so the wider net changes nothing
     // else about the scan.
-    checkpoint.recentRows = await stage('45-day observation scan', () => allPages('observations', {
+    const rows = await stage('45-day observation scan', () => checkpointedPages(`recent-area:${since}`,'observations', {
       place_id: placeIds, quality_grade: 'research,needs_id', d1: since,
       order_by: 'observed_on', order: 'desc'
-    }, { signal, onProgress, label: '45-day observation scan' }));
+    }, '45-day observation scan', boundedObservations));
+    checkpoint.recentRows = rows;
     checkpoint.scanSince = since;
     await saveCheckpoint();
   }
@@ -1002,40 +1380,38 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
 
   let pool = buildPool({ countyRows, globalObservedIds, monthRows, recentRows, mouStatuses, taxonInfo });
 
-  // Enrich the final pool with full taxon metadata (ancestry, conservation, establishment, photo).
-  // Completed batches are checkpointed too, keyed to this exact pool ID list,
-  // so a failure during enrichment resumes with only the missing batches.
-  const ids = pool.map(s => s.id);
-  const idsHash = ids.join(',');
-  if (!checkpoint.taxa || checkpoint.taxaIdsHash !== idsHash) { checkpoint.taxa = {}; checkpoint.taxaIdsHash = idsHash; }
-  const taxa = await mapLimit(Array.from({ length: Math.ceil(ids.length / 100) }, (_,i) => ids.slice(i*100,(i+1)*100)), 2,
-    async (batch, i) => {
-      if (checkpoint.taxa[i]) return checkpoint.taxa[i];
-      const x = await stage('Taxon metadata', () => apiGet('taxa', { taxon_id: batch.join(','), per_page: 200, include_ancestors: true }, signal));
-      const rows = x.results || [];
-      checkpoint.taxa[i] = rows;
-      await saveCheckpoint();
-      return rows;
-    });
-  const taxonById = new Map(taxa.flat().map(t => [Number(t.id), t]));
-  pool = pool.map(s => {
-    const t = taxonById.get(s.id);
-    if (!t) return s;
-    return { ...s, taxon: t, commonName: t.preferred_common_name || t.name,
-      scientificName: t.name, category: categoryForTaxon(t), establishment: t.establishment_means || null,
-      introduced: ['introduced','invasive'].includes(String(t.establishment_means || '').toLowerCase()),
-      conservationStatuses: t.conservation_statuses || [], ancestorsSearch: (t.ancestors || []).flatMap(a => [a.name,a.preferred_common_name]).filter(Boolean),
-      photo: t.default_photo?.medium_url || t.default_photo?.square_url || null,
-      taxonUrl: `https://www.inaturalist.org/taxa/${t.id}` };
-  });
+  // Load full taxon detail for the first visible list page only. Later pages
+  // and taxonomy-wide searches hydrate on demand from the shared detail cache.
+  const firstPageIds = [...pool].sort((a,b)=>b.areaCount-a.areaCount).slice(0,20).map(species=>species.id);
+  const firstPageDetails = await stage('First page species details', () => loadSpeciesDetails({ pool }, firstPageIds, {
+    signal, onProgress: progress => onProgress?.({ ...progress, label: 'First page species details' })
+  }));
+  if (firstPageDetails.detailLoad.missingIds.length) throw new Error(`Full details were unavailable for ${firstPageDetails.detailLoad.missingIds.length} first-page species.`);
+  pool = firstPageDetails.pool;
 
   if (!checkpoint.recentFinds) {
-    checkpoint.recentFinds = await stage('Recent personal finds', () => fetchRecentFinds(userId, signal, onProgress));
+    checkpoint.pageProgress ||= {};
+    const findProgressKey = `recent-finds:${userId}:${geographicProfileId || 'active'}`;
+    checkpoint.recentFinds = await stage('Recently Found history', () => fetchRecentFinds(userId, counties, {
+      signal, onProgress, geographicProfileId, firstLoginAt,
+      resumeState: checkpoint.pageProgress[findProgressKey] || null,
+      onPage: async batchState => {
+        const previous = checkpoint.pageProgress[findProgressKey]?.results || [];
+        checkpoint.pageProgress[findProgressKey] = {
+          results: [...previous, ...boundedObservations(batchState.batch)],
+          nextPage: batchState.nextPage, total: batchState.total,
+          totalKnown: batchState.totalKnown, idAbove: batchState.idAbove,
+          requests: batchState.requests
+        };
+        await saveCheckpoint();
+      }
+    }));
+    delete checkpoint.pageProgress[findProgressKey];
     await saveCheckpoint();
   }
   const recentFinds = checkpoint.recentFinds;
   const data = {
-    refreshedAt: new Date().toISOString(), month, monthName: currentMonthName(), counties,
+    refreshedAt: new Date().toISOString(), profileId: geographicProfileId, month, monthName: currentMonthName(), counties,
     pool, recentFinds,
     diagnostics: {
       globalObservedSpecies: globalObservedIds.size,
@@ -1046,8 +1422,8 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
       recent45DayObservationRows: recentRows.length
     }
   };
-  const saved = await writeCache(data);
-  if (saved) await clearCheckpoint();
+  const saved = await writeCache(data, cacheKey);
+  if (saved) await clearCheckpoint(checkpointKey);
   // "Data retrieved" and "data persisted" are different outcomes: when the
   // save failed, the checkpoint is retained above, and this flag is how the
   // interface learns not to announce a clean Sync complete.
@@ -1056,80 +1432,138 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal } =
   return data;
 }
 
-async function fetchRecentFinds(userId, signal, onProgress) {
-  // No rank parameter (extension of the taxonomic correction to personal
-  // observation history, 2026-11-30): the observer's finds include
-  // observations identified to an infraspecies, grouped under their
-  // resolved parent species below. There is deliberately no place
-  // filter: a find anywhere counts, matching the Global observer
-  // exclusion it mirrors.
+async function fetchRecentFinds(userId, counties, { signal, onProgress, geographicProfileId, firstLoginAt, resumeState = null, onPage = null } = {}) {
+  const stateKey = RECENT_FINDS_STATE_KEY(userId);
+  let state = await readRecord(stateKey);
+  if (!state || state.version !== 2) {
+    // Login is not yet part of the product. Until it is, first configured
+    // use is the baseline event; the future login flow can provide its
+    // timestamp through firstLoginAt without changing the stored format.
+    const baseline = Number.isFinite(Date.parse(firstLoginAt)) ? new Date(firstLoginAt) : new Date();
+    state = {
+      version: 2, userId: Number(userId), firstLoginAt: baseline.toISOString(),
+      backfillStart: new Date(baseline.getTime() - RECENT_FINDS_BACKFILL_DAYS * 86400000).toISOString().slice(0,10),
+      lastScannedAt: null, lastObservationId: 0, profiles: {}, finds: {}
+    };
+    await writeRecord(stateKey, state);
+  }
+  const scanProfileKey = geographicProfileId || 'default';
+  if (!state.profiles) {
+    state.profiles = {};
+    // A legacy single cursor cannot identify its geography. Assign it once to
+    // the first profile that migrates it; all later profiles start at baseline.
+    if (state.lastScannedAt) state.profiles[scanProfileKey] = { lastScannedAt: state.lastScannedAt, lastObservationId: state.lastObservationId || 0 };
+  }
+  const profileScan = state.profiles[scanProfileKey] ||= { lastScannedAt: null, lastObservationId: 0 };
+  const countyPlaceIds = counties.map(c => Number(c.place_id)).filter(Number.isFinite);
+  const areaFingerprint = countyPlaceIds.slice().sort((a,b)=>a-b).join(',');
+  if (profileScan.areaFingerprint && profileScan.areaFingerprint !== areaFingerprint) profileScan.lastScannedAt = null;
+  profileScan.areaFingerprint = areaFingerprint;
+  if (!countyPlaceIds.length) return Object.values(state.finds || {});
+  const scanStart = profileScan.lastScannedAt
+    ? new Date(Math.max(Date.parse(state.backfillStart), Date.parse(profileScan.lastScannedAt) - 86400000)).toISOString().slice(0,10)
+    : state.backfillStart;
   const observations = await allPages('observations', {
-    user_id: userId, d1: RECENT_FINDS_START, order_by: 'observed_on', order: 'desc'
-  }, { signal, onProgress, label: 'Recent personal finds' });
-  // Resolution uses the same layer as pool eligibility. The taxon-info
-  // map is seeded from the retrieved observations themselves; any
-  // ancestor a retrieved infraspecies taxon needs but the set does not
-  // contain is fetched once from the taxa endpoint (batched, bounded by
-  // the retrieved taxa's own ancestry), mirroring the refresh pipeline's
-  // completion pass. A taxon whose species parent still cannot be
-  // established fails safe: it forms no find and is never assigned a
-  // parent by name.
+    user_id: userId, place_id: countyPlaceIds.join(','), d1: scanStart,
+    order_by: 'observed_on', order: 'desc'
+  }, { signal, onProgress, label: 'Recently Found · this area', resumeState, onPage });
+  const localById = new Map(observations.map(o => [Number(o.id), o]));
+
+  // Resolve infraspecies to parent species using source IDs and ancestry,
+  // never name similarity. Source responses remain transient here.
   const taxonInfo = buildTaxonInfo(observations.map(o => ({ taxon: o.taxon })));
   const missing = new Set();
   for (const obs of observations) {
     const t = obs.taxon;
-    if (!t || !INFRASPECIES_RANKS.has(t.rank)) continue;
-    if (resolveSpeciesParentId(t, taxonInfo) != null) continue;
-    for (const a of t.ancestor_ids || []) {
-      const aid = Number(a);
-      if (aid !== Number(t.id) && !taxonInfo.has(aid)) missing.add(aid);
+    if (!t || !INFRASPECIES_RANKS.has(t.rank) || resolveSpeciesParentId(t, taxonInfo) != null) continue;
+    for (const ancestorId of t.ancestor_ids || []) {
+      const id = Number(ancestorId);
+      if (id !== Number(t.id) && !taxonInfo.has(id)) missing.add(id);
     }
   }
   const missingList = [...missing];
   for (let i = 0; i < missingList.length; i += 100) {
-    const x = await apiGet('taxa', { taxon_id: missingList.slice(i, i + 100).join(','), per_page: 200 }, signal);
-    for (const t of x.results || []) taxonInfo.set(Number(t.id), t);
+    const response = await apiGet('taxa', { taxon_id: missingList.slice(i, i + 100).join(','), per_page: 200 }, signal);
+    for (const raw of response.results || []) {
+      const taxon = boundedTaxon(raw);
+      if (taxon?.id) taxonInfo.set(Number(taxon.id), taxon);
+    }
   }
-  // Group the window's observations by resolved parent species, so
-  // several infraspecies of one species produce a single find. The
-  // first observation met per parent is the group's representative,
-  // kept only for the county fallback below; the find itself is dated
-  // by the earliest-observation lookup, so retrieval order does not
-  // affect the result.
   const groups = new Map();
-  for (const obs of observations) {
-    if (!obs.taxon) continue;
-    const parentId = resolveSpeciesParentId(obs.taxon, taxonInfo);
+  for (const observation of observations) {
+    const parentId = resolveSpeciesParentId(observation.taxon, taxonInfo);
     if (parentId == null) continue;
-    if (!groups.has(parentId)) {
-      const taxon = taxonInfoLookup(taxonInfo, parentId);
-      groups.set(parentId, { parentId, taxon: taxon && taxon.rank === 'species' ? taxon : obs.taxon, rep: obs });
+    if (!groups.has(parentId)) groups.set(parentId, { parentId, taxon: taxonInfoLookup(taxonInfo, parentId) || observation.taxon, observations: [] });
+    groups.get(parentId).observations.push(observation);
+  }
+  const newGroups = [...groups.values()].filter(g => !state.finds[`inat:${g.parentId}`]);
+  // New location scans may add locality for an already-known global find.
+  // Retain one source observation reference per profile/county combination.
+  for (const group of groups.values()) {
+    const existing = state.finds[`inat:${group.parentId}`];
+    if (!existing) continue;
+    existing.locations ||= [];
+    for (const observation of group.observations) {
+      const bounded = boundedObservation(observation);
+      const county = counties.find(c => bounded?.place_ids.includes(Number(c.place_id))) || null;
+      const locationKey = `${scanProfileKey}|${county?.key || ''}`;
+      if (existing.locations.some(loc => `${loc.profileId || 'default'}|${loc.countyKey || ''}` === locationKey)) continue;
+      existing.locations.push({
+        profileId: geographicProfileId || null, countyKey: county?.key || null,
+        placeId: county ? Number(county.place_id) : null, placeGuess: bounded?.place_guess || null,
+        latitude: bounded?.latitude ?? null, longitude: bounded?.longitude ?? null,
+        positionalAccuracy: bounded?.positional_accuracy ?? null, observedOn: bounded?.observed_on || null,
+        sourceObservationId: Number(bounded?.id) || null, sourceUrl: bounded?.uri || null
+      });
     }
   }
-  const finds = await mapLimit([...groups.values()], 3, async ({ parentId, taxon, rep }) => {
-    // taxon_id matches the species' infraspecies too (verified live,
-    // see the taxonomic resolution section), so this lookup returns the
-    // observer's earliest observation of the parent species in any of
-    // its forms - the same lookup the species-only version made.
-    const first = await apiGet('observations', { user_id: userId, taxon_id: parentId, order_by: 'observed_on', order: 'asc', per_page: 1 }, signal);
-    const earliest = first.results?.[0] || rep;
-    if (earliest.observed_on < RECENT_FINDS_START) return null;
-    // Preserve the find observation's actual identification: when it was
-    // identified to an infraspecies of this species, the entry carries
-    // that taxon as a qualification (identifiedAs). The parent species
-    // stays the entry's identity; the observation is never relabelled
-    // as though it had been uploaded at species rank, and observing one
-    // infraspecies is not presented as documenting the others.
-    let identifiedAs = null;
-    const et = earliest.taxon;
-    if (et && INFRASPECIES_RANKS.has(et.rank) && resolveSpeciesParentId(et, taxonInfo) === parentId) {
-      identifiedAs = { id: Number(et.id), name: et.name || null, preferred_common_name: et.preferred_common_name || null, rank: et.rank };
-    }
-    return { taxon, identifiedAs, firstObserved: earliest.observed_on, county: earliest.place?.name || rep.place?.name || 'County unavailable', observationUrl: `https://www.inaturalist.org/observations/${earliest.id}`, observationId: earliest.id };
+  const finds = await mapLimit(newGroups, 3, async ({ parentId, taxon }) => {
+    const response = await apiGet('observations', {
+      user_id: userId, taxon_id: parentId, order_by: 'observed_on', order: 'asc', per_page: 1
+    }, signal);
+    const earliest = response.results?.[0];
+    if (!earliest?.observed_on || earliest.observed_on < state.backfillStart) return null;
+    // A globally new species belongs to This Location only when that
+    // earliest observation itself came from this profile's county set.
+    const localFirst = localById.get(Number(earliest.id));
+    if (!localFirst) return null;
+    const boundedFirst = boundedObservation(localFirst);
+    const county = counties.find(c => boundedFirst.place_ids.includes(Number(c.place_id))) || null;
+    const taxonId = Number(parentId);
+    const identifiedAs = INFRASPECIES_RANKS.has(earliest.taxon?.rank) && resolveSpeciesParentId(earliest.taxon, taxonInfo) === taxonId
+      ? { id: Number(earliest.taxon.id), name: earliest.taxon.name || null, preferred_common_name: earliest.taxon.preferred_common_name || null, rank: earliest.taxon.rank }
+      : null;
+    return {
+      key: `inat:${taxonId}`, taxonId, taxon: boundedTaxon(taxon), identifiedAs,
+      taxonDetailLoaded: false,
+      firstObserved: earliest.observed_on,
+      county: county?.key || boundedFirst.place?.name || boundedFirst.place_guess || 'County unavailable',
+      observationId: Number(earliest.id), source: 'iNaturalist',
+      sourceRecordId: Number(earliest.id), sourceTaxonId: taxonId,
+      observationUrl: `https://www.inaturalist.org/observations/${earliest.id}`,
+      occurrenceEvidence: [normalizeINatOccurrence(localFirst)].filter(Boolean),
+      locations: [{
+        profileId: geographicProfileId || null, countyKey: county?.key || null,
+        placeId: county ? Number(county.place_id) : null,
+        placeGuess: boundedFirst.place_guess || null,
+        latitude: boundedFirst.latitude, longitude: boundedFirst.longitude,
+        positionalAccuracy: boundedFirst.positional_accuracy,
+        observedOn: boundedFirst.observed_on, sourceObservationId: Number(boundedFirst.id) || null,
+        sourceUrl: boundedFirst.uri || `https://www.inaturalist.org/observations/${boundedFirst.id}`
+      }]
+    };
   });
-  return finds.filter(Boolean).sort((a,b) => b.firstObserved.localeCompare(a.firstObserved));
+  for (const find of finds.filter(Boolean)) state.finds[find.key] = find;
+  profileScan.lastScannedAt = new Date().toISOString();
+  profileScan.lastObservationId = Math.max(profileScan.lastObservationId || 0, ...observations.map(o => Number(o.id) || 0));
+  // Retain the old summary fields for migration compatibility; future scans
+  // advance only the cursor stored under their own geographic profile ID.
+  state.lastScannedAt = profileScan.lastScannedAt;
+  state.lastObservationId = Math.max(state.lastObservationId || 0, profileScan.lastObservationId);
+  const persisted = await writeRecord(stateKey, state);
+  if (!persisted) onProgress?.({ label: 'Recently Found history could not be saved', loaded: Object.keys(state.finds).length, total: Object.keys(state.finds).length });
+  return Object.values(state.finds).sort((a,b) => b.firstObserved.localeCompare(a.firstObserved));
 }
-
 export function poolDiagnostics(data) {
   const pool = data.pool || [];
   return {
@@ -1140,3 +1574,5 @@ export function poolDiagnostics(data) {
     topFive: [...pool].sort((a,b) => b.areaCount-a.areaCount).slice(0,5).map(s => s.commonName)
   };
 }
+
+

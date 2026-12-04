@@ -86,16 +86,22 @@
 
       <section id="recent-view" class="view hidden" role="tabpanel" aria-labelledby="tab-recent" data-feature-view="recently-observed">
         <div class="list-heading"><div><h2>Recently found</h2><p class="muted">Species that have newly left the unobserved pool.</p></div></div>
+        <div class="location-scope" role="group" aria-label="Recently found location scope"><button type="button" class="tab location-scope-pill active" data-location-list="recent" data-location-scope="location" aria-pressed="true">This Location</button><button type="button" class="tab location-scope-pill" data-location-list="recent" data-location-scope="global" aria-pressed="false">Global</button></div>
+        <p id="recent-scope-status" class="scope-status hidden" role="status"></p>
+        <div class="filters card compact"><label class="wide">Search species<input id="recent-search" type="search" placeholder="Common name, scientific name, family, order…"></label></div>
         <div id="recent-list" class="species-list"></div>
       </section>
 
       <section id="speculative-view" class="view hidden" role="tabpanel" aria-labelledby="tab-speculative" data-feature-view="speculative-species">
         <div class="list-heading"><div><h2>Speculative species</h2><p class="muted">Species supported by independent occurrence evidence, with fewer than three Research Grade iNaturalist observations in the area.</p></div></div>
+        <div class="filters card compact"><label class="wide">Search species<input id="speculative-search" type="search" placeholder="Common name, scientific name, family, order…"></label></div>
         <div id="speculative-list" class="species-list"></div>
       </section>
 
       <section id="targets-view" class="view hidden" role="tabpanel" aria-labelledby="tab-targets" data-feature-view="saved-targets">
         <div class="list-heading"><div><h2>Your targets</h2><p class="muted">Star species to keep a personal field shortlist.</p></div></div>
+        <div class="location-scope" role="group" aria-label="Target location scope"><button type="button" class="tab location-scope-pill active" data-location-list="targets" data-location-scope="location" aria-pressed="true">This Location</button><button type="button" class="tab location-scope-pill" data-location-list="targets" data-location-scope="global" aria-pressed="false">Global</button></div>
+        <p id="targets-scope-status" class="scope-status hidden" role="status"></p>
         <div class="filters card compact"><label class="wide">Search targets<input id="target-search" type="search" placeholder="Search your saved targets…"></label></div>
         <div id="targets-list" class="species-list"></div>
       </section>
@@ -122,7 +128,7 @@
         <article class="card info-card">
           <h3>What this tool does</h3><p>This is a field-search tool for species recorded in the 35 counties around St. Paul, Minnesota, and western Wisconsin that <strong class="observer-name">ahoppe2025</strong> has never observed anywhere.</p>
           <h3>How the pool is calculated</h3><p>A species appears only when it has at least <strong>three Research Grade observations</strong> across the selected area and the observer has never recorded it anywhere on iNaturalist. The exclusion is global, not limited to these counties. Needs ID and Casual observations do not count toward the pool or county totals.</p>
-          <h3>Data sources and timing</h3><p>Species counts, taxonomy, photos, establishment and conservation information, and observations come from the read-only public iNaturalist API. Bird rarity uses the Minnesota Ornithologists’ Union checklist. The data is cached in this browser and refreshed daily or on demand.</p>
+          <h3>Data sources and timing</h3><p>Species counts, taxonomy, photos, establishment and conservation information, and observations come from the read-only public iNaturalist API. Bird rarity uses the Minnesota Ornithologists’ Union checklist. The data is cached in this browser and refreshed after five hours while the site is open, or on demand.</p>
           <p class="source-link"><a href="https://moumn.org/mourc/MOURC%20Checklist.pdf" target="_blank" rel="noopener">MOU Records Committee · 2024 annotated Minnesota bird checklist ↗</a></p>
           <h3>County colour key</h3><p class="muted">Each county has its own exact colour. These colours identify the top county for a species.</p>
           <div id="county-key" class="county-key"></div>

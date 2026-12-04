@@ -20,14 +20,14 @@
  * broken graphic is shown, and a valid asset on a later load renders
  * the map automatically.
  *
- * Fill treatment (final refinement, 2026-11-30): the search area
- * renders in ONE uniform fill - the anchor county's own assigned
- * colour from the colours file - so the map stays legible at mobile
- * sizes, with the anchor kept distinct by its outline and star. The
- * per-county colour assignments in the data are NOT changed or
- * collapsed; only this renderer's fill choice is uniform. (The
- * per-county colours still appear in the Information view's county
- * key, which is a different presentation and is untouched.)
+ * 2B.2 approved map-card rules (2026-12-03): use an area-centered
+ * square viewport plus one adjacent county ring; retain all county
+ * boundaries and state outlines intersecting that viewport; fade the
+ * full map consistently from 100% through the inner 85% to 70% at
+ * the frame. Selected, neighboring, and anchor counties use the
+ * approved botanical palette and the anchor uses a double-ring marker.
+ * Geometry, area bounds, state lines, and anchor remain input-driven so
+ * the renderer can serve any later geographic profile.
  */
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -65,6 +65,47 @@ function geometryPaths(geometry, project) {
 }
 function linePath(points, project) {
   return points.map((pt, i) => { const [x, y] = project(pt); return `${i ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`; }).join('');
+}
+
+function countyBounds(counties) {
+  let minLon=Infinity,maxLon=-Infinity,minLat=Infinity,maxLat=-Infinity;
+  for(const c of counties) eachCoord(c.geometry,([lon,lat])=>{minLon=Math.min(minLon,lon);maxLon=Math.max(maxLon,lon);minLat=Math.min(minLat,lat);maxLat=Math.max(maxLat,lat)});
+  return Number.isFinite(minLon)?{minLon,maxLon,minLat,maxLat}:null;
+}
+function edgeKey(a,b) {
+  const point=p=>`${Number(p[0]).toFixed(5)},${Number(p[1]).toFixed(5)}`;
+  const pa=point(a),pb=point(b);
+  return pa<pb?`${pa}|${pb}`:`${pb}|${pa}`;
+}
+function countyEdges(county) {
+  const out=[];
+  const polys=county.geometry?.type==='Polygon'?[county.geometry.coordinates]:county.geometry?.type==='MultiPolygon'?county.geometry.coordinates:[];
+  for(const poly of polys)for(const ring of poly)for(let i=0;i<ring.length-1;i++)out.push(edgeKey(ring[i],ring[i+1]));
+  return out;
+}
+function adjacentCountyKeys(counties, includedKeys) {
+  const edgeOwners=new Map();
+  for(const c of counties)for(const edge of countyEdges(c)){if(!edgeOwners.has(edge))edgeOwners.set(edge,[]);edgeOwners.get(edge).push(c.key)}
+  const included=new Set(includedKeys),adjacent=new Set();
+  for(const owners of edgeOwners.values())if(owners.length>1&&owners.some(k=>included.has(k)))for(const k of owners)if(!included.has(k))adjacent.add(k);
+  return adjacent;
+}
+function projectedBounds(bounds, project) {
+  const corners=[project([bounds.minLon,bounds.minLat]),project([bounds.minLon,bounds.maxLat]),project([bounds.maxLon,bounds.minLat]),project([bounds.maxLon,bounds.maxLat])];
+  return {minX:Math.min(...corners.map(p=>p[0])),maxX:Math.max(...corners.map(p=>p[0])),minY:Math.min(...corners.map(p=>p[1])),maxY:Math.max(...corners.map(p=>p[1]))};
+}
+function intersectsSquare(bounds, frame) {
+  const b=projectedBounds(bounds,frame.project);
+  return b.minX<=frame.x+frame.side&&b.maxX>=frame.x&&b.minY<=frame.y+frame.side&&b.maxY>=frame.y;
+}
+function squareViewport(counties,included,adjacent,project) {
+  const area=countyBounds(counties.filter(c=>included.has(c.key)));
+  const context=countyBounds(counties.filter(c=>included.has(c.key)||adjacent.has(c.key)));
+  if(!area||!context)return null;
+  const bounds=projectedBounds(context,project);
+  const side=Math.max(bounds.maxX-bounds.minX,bounds.maxY-bounds.minY)*1.04;
+  const cx=(bounds.minX+bounds.maxX)/2,cy=(bounds.minY+bounds.maxY)/2;
+  return {x:cx-side/2,y:cy-side/2,side,area,project};
 }
 
 // Signed-area centroid of a ring (lon/lat space).
@@ -122,48 +163,58 @@ function starPoints(cx, cy, rOuter, rInner) {
 // Build the render model. Returns { ok: false } when the asset cannot
 // support an honest map (missing, no counties, anchor absent) - the
 // caller then shows the placeholder.
-export function buildGeoMapModel({ geometry, colors, anchorKey } = {}) {
+export const GEO_MAP_STYLE = Object.freeze({
+  selected:'#DCEBDC', neighbor:'#F5F3EC', anchor:'#B8D1BA',
+  countyLine:'#64796D', stateLine:'#52645B', anchorLine:'#365D46',
+  fullOpacity:1, frameOpacity:0.70, fadeStart:0.85,
+});
+
+export function buildGeoMapModel({ geometry, colors: _colors, anchorKey, includedCountyKeys } = {}) {
   const counties = geometry?.counties;
   if (!Array.isArray(counties) || !counties.length || !geometry.states) return { ok: false, reason: 'geometry asset missing or empty' };
   const anchor = counties.find(c => c.key === anchorKey);
   if (!anchor) return { ok: false, reason: `anchor county ${anchorKey} not in geometry asset` };
-  const included = counties.filter(c => c.included);
+  const requested = includedCountyKeys ? new Set(includedCountyKeys) : null;
+  const included = counties.filter(c => requested ? requested.has(c.key) : !!c.included);
   if (!included.length) return { ok: false, reason: 'no search-area counties in geometry asset' };
-  for (const c of included) if (!colors?.[c.key]?.hex) return { ok: false, reason: `no colour assignment for ${c.key}` };
-  if (!colors?.[anchorKey]?.hex) return { ok: false, reason: `no colour assignment for anchor county ${anchorKey}` };
   const proj = makeProjection(counties);
-  // One uniform fill for the whole search area: the anchor county's
-  // assigned colour (validated present above). The stroke tone follows
-  // the fill's luminance so internal county boundaries stay legible
-  // against any anchor colour a future profile might carry.
-  const areaFill = colors[anchorKey].hex;
-  const areaStroke = relativeLuminance(areaFill) > 0.32 ? 'rgba(20,30,25,.5)' : 'rgba(250,246,230,.55)';
-  const countyModels = counties.map(c => ({
-    key: c.key, name: c.name, state: c.state, included: !!c.included,
-    fill: c.included ? areaFill : null,
+  const includedKeys=new Set(included.map(c=>c.key));
+  if(!includedKeys.has(anchorKey))return {ok:false,reason:`anchor county ${anchorKey} is not in the selected search area`};
+  const adjacent=adjacentCountyKeys(counties,includedKeys);
+  const viewport=squareViewport(counties,includedKeys,adjacent,proj.project);
+  if(!viewport)return {ok:false,reason:'selected area has no usable county bounds'};
+  const visible=counties.filter(c=>{const b=countyBounds([c]);return b&&intersectsSquare(b,viewport)});
+  const visibleKeys=new Set(visible.map(c=>c.key));
+  const countyModels = visible.map(c => ({
+    key: c.key, name: c.name, state: c.state, included: includedKeys.has(c.key),
+    anchor: c.key===anchorKey,
+    fill: c.key===anchorKey?GEO_MAP_STYLE.anchor:includedKeys.has(c.key)?GEO_MAP_STYLE.selected:GEO_MAP_STYLE.neighbor,
     paths: geometryPaths(c.geometry, proj.project),
   }));
-  const stateModels = Object.entries(geometry.states).map(([key, s]) => ({
+  const stateModels = Object.entries(geometry.states).filter(([key])=>visible.some(c=>c.state===key)).map(([key, s]) => ({
     key, name: s.name,
     paths: (s.outline || []).map(line => linePath(line, proj.project)),
-    label: stateLabelPosition(counties.filter(c => c.state === key), proj),
+    label: stateLabelPosition(visible.filter(c => c.state === key), proj),
   }));
   const [alon, alat] = geometryCentroid(anchor.geometry);
   const [ax, ay] = proj.project([alon, alat]);
   return {
-    ok: true,
-    viewBox: `0 0 ${proj.width.toFixed(2)} ${proj.height.toFixed(2)}`,
-    width: proj.width, height: proj.height,
-    areaFill,
-    areaStroke,
+    ok: true, projection:proj,
+    viewBox: `${viewport.x.toFixed(3)} ${viewport.y.toFixed(3)} ${viewport.side.toFixed(3)} ${viewport.side.toFixed(3)}`,
+    frame:viewport,
+    width: viewport.side, height: viewport.side,
+    areaFill:GEO_MAP_STYLE.selected,
+    anchorFill:GEO_MAP_STYLE.anchor,
+    areaStroke:GEO_MAP_STYLE.countyLine,
     counties: countyModels,
     includedCount: included.length,
-    neighborCount: counties.length - included.length,
+    neighborCount: countyModels.filter(c=>!c.included).length,
     states: stateModels,
+    visibleCountyCount:visibleKeys.size,
     anchor: {
       key: anchor.key, name: anchor.name,
       paths: geometryPaths(anchor.geometry, proj.project),
-      star: { x: ax, y: ay, points: starPoints(ax, ay, Math.max(0.09, proj.width * 0.023), Math.max(0.036, proj.width * 0.0092)) },
+      marker: { x:ax, y:ay, outerRadius:viewport.side*.029, innerRadius:viewport.side*.013 },
       centroidLonLat: [alon, alat],
       geometry: anchor.geometry,
     },
@@ -181,28 +232,49 @@ function stateLabelPosition(stateCounties, proj) {
 // Pure string building - no DOM, no handlers.
 export function geoMapSvg(model) {
   const neighbors = model.counties.filter(c => !c.included).map(c => c.paths.map(d => `<path d="${d}"/>`).join('')).join('');
-  const included = model.counties.filter(c => c.included).map(c => c.paths.map(d => `<path d="${d}" fill="${c.fill}"/>`).join('')).join('');
+  const included = model.counties.filter(c => c.included && !c.anchor).map(c => c.paths.map(d => `<path d="${d}"/>`).join('')).join('');
   const states = model.states.map(s => s.paths.map(d => `<path d="${d}"/>`).join('')).join('');
-  const labels = model.states.map(s => `<text x="${s.label.x.toFixed(2)}" y="${s.label.y.toFixed(2)}" class="geo-state-label">${esc(s.key)}</text>`).join('');
+  const labels = '';
   const anchorPaths = model.anchor.paths.map(d => `<path d="${d}"/>`).join('');
-  return `<svg class="geo-svg" viewBox="${model.viewBox}" role="img" aria-label="Map of the search area: ${model.includedCount} counties shown in the anchor county colour, anchor county ${esc(model.anchor.name)} outlined and starred">
-    <g class="geo-neighbors">${neighbors}</g>
-    <g class="geo-included" style="--geo-area-stroke:${model.areaStroke}">${included}</g>
-    <g class="geo-states">${states}</g>
-    ${labels}
-    <g class="geo-anchor">${anchorPaths}<polygon points="${model.anchor.star.points}" class="geo-star"/></g>
+  const marker=model.anchor.marker, f=model.frame, maskId=`geo-frame-fade-${model.anchor.key.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`;
+  const strip=f.side*0.15;
+  return `<svg class="geo-svg" viewBox="${model.viewBox}" role="img" aria-label="Regional map of ${model.includedCount} selected counties. The selected county area and surrounding county borders are visible, with state lines and ${esc(model.anchor.name)} marked as the anchor county.">
+    <defs>
+      <linearGradient id="${maskId}-left"><stop offset="0" stop-color="#D9D9D9"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+      <linearGradient id="${maskId}-right" x1="1" x2="0"><stop offset="0" stop-color="#D9D9D9"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+      <linearGradient id="${maskId}-top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D9D9D9"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+      <linearGradient id="${maskId}-bottom" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#D9D9D9"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+      <mask id="${maskId}" x="${f.x}" y="${f.y}" width="${f.side}" height="${f.side}" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" mask-type="luminance">
+        <rect x="${f.x}" y="${f.y}" width="${f.side}" height="${f.side}" fill="#FFFFFF"/>
+        <rect x="${f.x}" y="${f.y}" width="${strip}" height="${f.side}" fill="url(#${maskId}-left)"/>
+        <rect x="${f.x+f.side-strip}" y="${f.y}" width="${strip}" height="${f.side}" fill="url(#${maskId}-right)"/>
+        <rect x="${f.x}" y="${f.y}" width="${f.side}" height="${strip}" fill="url(#${maskId}-top)"/>
+        <rect x="${f.x}" y="${f.y+f.side-strip}" width="${f.side}" height="${strip}" fill="url(#${maskId}-bottom)"/>
+      </mask>
+    </defs>
+    <g mask="url(#${maskId})">
+      <g class="geo-neighbors">${neighbors}</g>
+      <g class="geo-included">${included}</g>
+      <g class="geo-states">${states}</g>
+      ${labels}
+      <g class="geo-anchor">${anchorPaths}<circle cx="${marker.x}" cy="${marker.y}" r="${marker.outerRadius}" class="geo-anchor-halo"/><circle cx="${marker.x}" cy="${marker.y}" r="${marker.innerRadius}" class="geo-anchor-dot"/></g>
+    </g>
   </svg>`;
 }
 
 export function geoMapCardHtml(model, { title, subtitle, anchorName }) {
   return `<div class="geo-head"><h3 class="geo-title">${esc(title)}</h3><p class="geo-sub">${esc(subtitle)}</p></div>
-  ${geoMapSvg(model)}
-  <ul class="geo-legend">
-    <li><span class="geo-swatch geo-swatch-star" aria-hidden="true">★</span>Anchor county (${esc(anchorName)})</li>
-    <li><span class="geo-swatch geo-swatch-area" style="background:${model.areaFill}" aria-hidden="true"></span>Search area (${model.includedCount} counties)</li>
-    <li><span class="geo-swatch geo-swatch-other" aria-hidden="true"></span>Other counties</li>
-    <li><span class="geo-swatch geo-swatch-state" aria-hidden="true"></span>State boundary</li>
-  </ul>`;
+  <div class="geo-content">${geoMapSvg(model)}
+    <aside class="geo-meta" aria-label="Search area map key">
+      <span class="geo-meta-kicker">Active search area</span><strong class="geo-meta-count">${model.includedCount} counties</strong>
+      <div class="geo-anchor-label"><span class="geo-anchor-key" aria-hidden="true"><i></i></span><span><small>Anchor county</small><strong>${esc(anchorName)}</strong></span></div>
+      <ul class="geo-legend">
+        <li><span class="geo-swatch geo-swatch-area" aria-hidden="true"></span>Selected counties</li>
+        <li><span class="geo-swatch geo-swatch-other" aria-hidden="true"></span>Surrounding counties</li>
+        <li><span class="geo-swatch geo-swatch-state" aria-hidden="true"></span>State boundary</li>
+      </ul>
+    </aside>
+  </div>`;
 }
 
 // D4 placeholder: the card keeps its space and dimensions and says
