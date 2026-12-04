@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GBIF live adapter check</title>
+<main style="font:16px system-ui,sans-serif;max-width:52rem;margin:3rem auto;padding:0 1rem;color:#26352b">
+  <h1>Temporary GBIF adapter check</h1>
+  <p>This branch-only check calls the same GBIF taxon matcher and occurrence normalizer used by the candidate. It is not linked from the application.</p>
+  <button id="run">Run live GBIF check</button>
+  <pre id="result" aria-live="polite">Not run yet.</pre>
+</main>
+<script type="module">
+import {matchGbifTaxon,fetchGbifOccurrences} from './src/occurrence-evidence.js';
+const result=document.querySelector('#result');
+document.querySelector('#run').addEventListener('click',async()=>{
+  const start=performance.now(); result.textContent='Contacting GBIF…';
+  const scientificName='Gavia immer';
+  const match=await matchGbifTaxon(scientificName);
+  if(match.status!=='available'||match.match?.matchType!=='EXACT'||match.match?.rank!=='SPECIES'){
+    result.textContent=JSON.stringify({test:'GBIF live adapter',elapsedMs:Math.round(performance.now()-start),taxonMatch:match},null,2); return;
+  }
+  const occurrences=await fetchGbifOccurrences({taxonKey:match.match.sourceTaxonId,geometry:'POLYGON((-93.8 44.4,-92.5 44.4,-92.5 45.5,-93.8 45.5,-93.8 44.4))',maxPages:1});
+  result.textContent=JSON.stringify({test:'GBIF live adapter',elapsedMs:Math.round(performance.now()-start),taxonMatch:match.match,status:occurrences.status,loaded:occurrences.records.length,total:occurrences.total,error:occurrences.error||null,sample:occurrences.records[0]||null},null,2);
+});
+</script>
