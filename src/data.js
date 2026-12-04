@@ -1245,7 +1245,6 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal, ge
   const profile = configureUserProfile(config);
   const userId = profile.inaturalistUserId;
   const counties = config.area.counties.map(c => ({ ...c, key: `${c.county}, ${c.state}` }));
-  onProgress?.({ label: 'Gathering species', loaded: Object.keys(checkpoint.countyRows || {}).length, total: counties.length, unit: 'counties' });
   // Checkpointing: each phase's results are saved to IndexedDB as soon as the
   // phase (or county, for the per-county phases) completes. If the sync fails
   // partway, the checkpoint is preserved and the next Sync now resumes from
@@ -1257,6 +1256,7 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal, ge
   let checkpoint = await readCheckpoint(checkpointKey);
   if (!checkpoint || checkpoint.fingerprint !== fingerprint) checkpoint = { fingerprint };
   else sharedState.checkpointSaved = true; // a valid stored checkpoint was read and accepted
+  onProgress?.({ label: 'Gathering species', loaded: Object.keys(checkpoint.countyRows || {}).length, total: counties.length, unit: 'counties' });
   let checkpointWrite = Promise.resolve();
   const saveCheckpoint = () => { checkpointWrite = checkpointWrite.then(async () => { sharedState.checkpointSaved = await writeCheckpoint(checkpoint, checkpointKey); }); return checkpointWrite; };
   const checkpointedPages = async (key, path, params, label, project) => {
