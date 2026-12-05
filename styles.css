@@ -324,6 +324,10 @@ html[data-theme="dark"] .geo-swatch-state{border-top-color:#d8cfb4}
 .species-preview-copy{display:flex;min-width:0;flex-direction:column;gap:2px}
 .species-preview-copy strong{overflow:hidden;color:var(--name);font-size:13px;text-overflow:ellipsis;white-space:nowrap}
 .species-preview-copy>span{overflow:hidden;color:var(--muted);font:italic 11px Georgia,serif;text-overflow:ellipsis;white-space:nowrap}
+.compact-search-row .species-preview-copy{flex:1}
+.compact-search-row .species-preview-copy .species-name{font-size:13px;font-weight:700;color:var(--name);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.compact-search-row .species-preview-taxonomy{overflow:hidden;color:var(--faint);font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.compact-search-row .species-preview-status{margin-left:auto}
 .species-preview-status{display:inline-flex;align-items:center;gap:6px;flex:none;color:var(--muted);font-size:10px}
 .preview-loader{width:13px;height:13px;border:2px solid var(--border);border-top-color:var(--link);border-radius:50%;animation:spin .8s linear infinite}
 .geo-placeholder p{margin:0;font-size:12px;line-height:1.55}
@@ -593,3 +597,4 @@ html[data-banner-season] .app-title{color:var(--active-header-accent)}
 .speculative-icon{display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--link);background:var(--icon-bg)}
 @media(max-width:1080px){.hero-panel{flex:1 1 calc(50% - 6px)}.hero-panel .season-card,.hero-panel .weather-card{flex:0 0 auto}}
 @media(max-width:760px){.hero-panel{flex:1 1 auto;width:100%;padding:14px}.wx-illustration img{width:44px;height:44px}}
+
