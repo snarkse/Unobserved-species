@@ -929,6 +929,26 @@ function evidenceScopeHash(value) {
 }
 
 const TAXON_DETAIL_CACHE_KEY = taxonId => `tcus-taxon-detail-v1:${Number(taxonId)}`;
+const HIGHER_TAXON_SEARCH_TTL = 60 * 60 * 1000;
+const higherTaxonSearchCache = new Map();
+export async function lookupHigherTaxa(query, { signal } = {}) {
+  const term = String(query || '').trim();
+  if (term.length < 3) return [];
+  const key = term.normalize('NFKD').toLocaleLowerCase();
+  const cached = higherTaxonSearchCache.get(key);
+  if (cached && Date.now() - cached.retrievedAt < HIGHER_TAXON_SEARCH_TTL) return cached.taxa;
+  const response = await apiGet('taxa/autocomplete', { q: term }, signal);
+  const taxa = (Array.isArray(response) ? response : response?.results || [])
+    .filter(taxon => Number(taxon?.id) > 0)
+    .map(taxon => ({
+      id: Number(taxon.id), rank: taxon.rank || null,
+      name: taxon.name || null,
+      preferred_common_name: taxon.preferred_common_name || taxon.common_name || null,
+      ancestor_ids: Array.isArray(taxon.ancestor_ids) ? taxon.ancestor_ids.map(Number).filter(Number.isFinite) : []
+    }));
+  higherTaxonSearchCache.set(key, { retrievedAt: Date.now(), taxa });
+  return taxa;
+}
 function applyTaxonDetails(species, taxon) {
   if (!taxon) return species;
   const bounded = boundedTaxon(taxon);
@@ -1574,5 +1594,6 @@ export function poolDiagnostics(data) {
     topFive: [...pool].sort((a,b) => b.areaCount-a.areaCount).slice(0,5).map(s => s.commonName)
   };
 }
+
 
 

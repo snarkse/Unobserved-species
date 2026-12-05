@@ -1,4 +1,4 @@
-import { refreshData, readCache, loadSpeciesDetails, currentMonthName, applyAreaMode, passesSearch, poolDiagnostics, parseMouChecklistHtml, CACHE_MAX_AGE, CACHE_KEY, CHECKPOINT_KEY, initializeInstallation, ensureLayoutConfig, readFindCache, writeFindCache } from './data.js';
+import { refreshData, readCache, loadSpeciesDetails, lookupHigherTaxa, currentMonthName, applyAreaMode, passesSearch, poolDiagnostics, parseMouChecklistHtml, CACHE_MAX_AGE, CACHE_KEY, CHECKPOINT_KEY, initializeInstallation, ensureLayoutConfig, readFindCache, writeFindCache } from './data.js';
 import { isFeatureEnabled } from './layout.js';
 import { shellEntries, applyShellEntries, resolveOpen, applyActivation, existingViewIds } from './shell.js';
 import { createFeatureRegistry, buildFeatureContext, missingDependencies } from './features.js';
@@ -11,7 +11,7 @@ import { parseTargets, serializeTargets, toggleTarget, inatTargetIds, resolveTar
 import { speculativeSpecies, speculativeByKey, speculativeEmptyStateHtml, speculativeRowHtml, passesSpeculativeSearch } from './speculative.js';
 import { weatherIllustration } from './weather-illustration.js';
 import { buildModeLists, buildExploratoryAlternative, buildSupportingEvidence, evaluateCandidate, fetchWeather, rankingCacheKey, isRankingCacheFresh, buildRankingCache, selectSpotlightIndex, advanceSpotlight, habitatDirective, siteEvidence, fieldTechnique } from './find-a-species.js';
-import { speciesTaxonomyLabel } from './species-search.js';
+import { speciesTaxonomyLabel, selectTaxonomicGroups, speciesMatchesTaxonomicGroups, matchingTaxonomicGroupLabel } from './species-search.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -20,6 +20,8 @@ const listLocationScope = { recent: 'location', targets: 'location' };
 let profileDataById = new Map();
 let listDetailsPromise = null;
 const detailPromises = new Map();
+const taxonomySearchResults = new Map();
+let taxonomySearchPendingKey = '', taxonomySearchErrorKey = '', taxonomySearchController = null, taxonomySearchTimer = null, taxonomySearchSequence = 0;
 let recentTaxonomyPromise = null;
 let targetDetailsPromise = null;
 // The species list's page size (Phase 2): chosen through the list
@@ -141,8 +143,8 @@ function speciesRow(s, opts={}){
 function speciesPreviewRow(species){
   return `<article class="species-preview-row" aria-busy="true"><svg class="species-preview-icon" aria-hidden="true"><use href="assets/taxon-icons.svg#${taxonPreviewIcon(species)}"></use></svg><div class="species-preview-copy"><strong>${safe(species.commonName||species.scientificName||'Species')}</strong><span>${safe(species.scientificName||'Scientific name loading')}</span></div><span class="species-preview-status"><span class="preview-loader" aria-hidden="true"></span>Details loading</span></article>`;
 }
-function compactSearchRow(species){
-  const taxonomy=speciesTaxonomyLabel(species);
+function compactSearchRow(species, groups=[]){
+  const taxonomy=speciesTaxonomyLabel(species)||matchingTaxonomicGroupLabel(species,groups);
   const target=targets.has(species.id);
   return `<article class="species-preview-row compact-search-row"><svg class="species-preview-icon" aria-hidden="true"><use href="assets/taxon-icons.svg#${taxonPreviewIcon(species)}"></use></svg><div class="species-preview-copy"><button class="species-name plain-name" data-detail="${species.id}" aria-label="Open details for ${safe(species.commonName||species.scientificName)}">${safe(species.commonName||species.scientificName)}</button><span>${safe(species.scientificName||'Scientific name unavailable')}</span>${taxonomy?`<small class="species-preview-taxonomy">${safe(taxonomy)}</small>`:''}</div><span class="species-preview-status"><span class="pill count-pill">${Number(species.areaCount||0).toLocaleString()} in area</span><button class="star-button ${target?'starred':''}" data-star="${species.id}" aria-label="${target?'Remove target':'Add target'}">${target?'★':'☆'}</button></span></article>`;
 }
@@ -173,6 +175,9 @@ function selectedSpecies(){
   const query=isTargets?$('#target-search').value:$('#search').value;
   const category=$('#category-select').value, establishment=$('#establishment-select').value, rarity=$('#rarity-select').value, month=$('#month-filter').checked;
   let list=view.filter(s=>passesSearch(s,query));
+  const taxonomyKey=String(query||'').normalize('NFKD').toLocaleLowerCase().trim();
+  const matchedGroups=taxonomySearchResults.get(taxonomyKey);
+  if(!list.length&&matchedGroups?.length)list=view.filter(s=>speciesMatchesTaxonomicGroups(s,matchedGroups));
   if(isTargets)list=list.filter(s=>targets.has(s.id));
   if(category!=='all')list=list.filter(s=>s.category===category);
   if(establishment==='native')list=list.filter(s=>String(s.establishment||'').toLowerCase()==='native');
@@ -196,16 +201,39 @@ function mergeProfileSpecies(snapshots){
   }}
   return [...merged.values()];
 }
+function startTaxonomySearch(query){
+  const key=String(query||'').normalize('NFKD').toLocaleLowerCase().trim();
+  if(key.length<3||taxonomySearchResults.has(key)||taxonomySearchPendingKey===key||taxonomySearchErrorKey===key)return;
+  clearTimeout(taxonomySearchTimer);taxonomySearchController?.abort();
+  const sequence=++taxonomySearchSequence;taxonomySearchPendingKey=key;taxonomySearchErrorKey='';
+  taxonomySearchTimer=setTimeout(async()=>{
+    const controller=new AbortController();taxonomySearchController=controller;
+    try{
+      const taxa=await lookupHigherTaxa(query,{signal:controller.signal});
+      if(sequence!==taxonomySearchSequence)return;
+      taxonomySearchResults.set(key,selectTaxonomicGroups(taxa,query));
+      taxonomySearchPendingKey='';taxonomySearchController=null;renderList();
+    }catch(error){
+      if(sequence!==taxonomySearchSequence||controller.signal.aborted)return;
+      console.warn('Could not resolve higher taxonomic search',error);
+      taxonomySearchPendingKey='';taxonomySearchErrorKey=key;taxonomySearchController=null;renderList();
+    }
+  },250);
+}
 function renderList(){
   if(!data)return;
-  const list=selectedSpecies();const total=list.length;const pages=Math.max(1,Math.ceil(total/pageSize));page=Math.min(page,pages);
+  const query=activeFeatureId==='saved-targets'?($('#target-search')?.value?.trim()||''):($('#search')?.value?.trim()||'');
+  const taxonomyKey=String(query||'').normalize('NFKD').toLocaleLowerCase().trim();
+  if(taxonomySearchPendingKey&&taxonomySearchPendingKey!==taxonomyKey){clearTimeout(taxonomySearchTimer);taxonomySearchController?.abort();taxonomySearchController=null;taxonomySearchPendingKey='';taxonomySearchSequence++}
+  let list=selectedSpecies();
+  if(query&&!list.length&&taxonomyKey.length>=3&&!taxonomySearchResults.has(taxonomyKey)&&taxonomySearchErrorKey!==taxonomyKey)startTaxonomySearch(query);
+  const total=list.length;const pages=Math.max(1,Math.ceil(total/pageSize));page=Math.min(page,pages);
   const start=(page-1)*pageSize;$('#result-count').textContent=`${total.toLocaleString()} species${total!==1?'':' '} · page ${page} of ${pages}`;
   $('#list-title').textContent=activeFeatureId==='saved-targets'?'Saved targets':'Unobserved species';
-  const query=$('#search')?.value?.trim()||'';
   const needsFullTaxonomy=$('#establishment-select')?.value!=='all';
   const idsToLoad=activeFeatureId==='saved-targets'?[]:needsFullTaxonomy
     ?data.pool.filter(species=>!species.detailLoaded).map(species=>species.id)
-    :list.slice(start,start+pageSize).filter(species=>!species.detailLoaded).map(species=>species.id);
+    :query?[]:list.slice(start,start+pageSize).filter(species=>!species.detailLoaded).map(species=>species.id);
   if(idsToLoad.length){
     const pageRows=query?[]:list.slice(start,start+pageSize);
     $('#species-list').innerHTML=query
@@ -221,7 +249,10 @@ function renderList(){
     $('#pagination').innerHTML=pages>1?`<button data-page="prev" ${page===1?'disabled':''} aria-label="Previous page">‹ Prev</button>${paginationItems(page,pages).map(n=>n==='…'?'<span class="page-ellipsis" aria-hidden="true">…</span>':`<button data-page="${n}" class="${page===n?'active':''}">${n}</button>`).join('')}<button data-page="next" ${page===pages?'disabled':''} aria-label="Next page">Next ›</button>`:'';
     return;
   }
-  $('#species-list').innerHTML=total?list.slice(start,start+pageSize).map(s=>query&&activeFeatureId!=='saved-targets'?compactSearchRow(s):speciesRow(s)).join(''):`<div class="empty-state"><h3>${activeFeatureId==='saved-targets'?'No saved targets yet':'No species match these filters'}</h3><p>${activeFeatureId==='saved-targets'?'Star species in the Unobserved list to save them here.':'Try widening the area or clearing a filter.'}</p></div>`;
+  if(query&&!total&&taxonomySearchPendingKey===taxonomyKey){$('#species-list').innerHTML='<div class="empty-state detail-loading" role="status" aria-live="polite"><div class="loader"></div><h3>Checking higher taxonomic groups</h3><p>Looking up the group name, then matching its taxon ID against the saved species list.</p></div>';return}
+  if(query&&!total&&taxonomySearchErrorKey===taxonomyKey){$('#species-list').innerHTML='<div class="empty-state" role="alert"><h3>Group search could not be completed</h3><p>Your saved species list is available. Check the connection and try again.</p><button class="header-pill" type="button" data-retry-taxonomy-search>Try again</button></div>';return}
+  const matchedGroups=taxonomySearchResults.get(taxonomyKey)||[];
+  $('#species-list').innerHTML=total?list.slice(start,start+pageSize).map(s=>query?compactSearchRow(s,matchedGroups):speciesRow(s)).join(''):`<div class="empty-state"><h3>${activeFeatureId==='saved-targets'?'No saved targets yet':'No species match these filters'}</h3><p>${activeFeatureId==='saved-targets'?'Star species in the Unobserved list to save them here.':'Try widening the area or clearing a filter.'}</p></div>`;
   $('#pagination').innerHTML=pages>1?`<button data-page="prev" ${page===1?'disabled':''} aria-label="Previous page">‹ Prev</button>${paginationItems(page,pages).map(n=>n==='…'?'<span class="page-ellipsis" aria-hidden="true">…</span>':`<button data-page="${n}" class="${page===n?'active':''}">${n}</button>`).join('')}<button data-page="next" ${page===pages?'disabled':''} aria-label="Next page">Next ›</button>`:'';
   updateHeader();
 }

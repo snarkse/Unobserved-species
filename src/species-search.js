@@ -35,3 +35,44 @@ export function speciesTaxonomyLabel(record) {
   return [...new Set(names)].join(' · ');
 }
 
+const TAXONOMIC_GROUP_RANKS = new Set([
+  'kingdom', 'phylum', 'subphylum', 'class', 'subclass', 'order', 'suborder',
+  'infraorder', 'superfamily', 'family', 'subfamily', 'tribe', 'subtribe',
+  'genus', 'subgenus'
+]);
+function normalizedTaxonName(value) {
+  return String(value || '').normalize('NFKD').replace(/[’‘]/g, "'").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+// Prefer an exact higher-rank name, then a prefix match, and finally the
+// API's relevance-ranked higher taxa. Species-level results are omitted:
+// those are already matched directly from the local pool.
+export function selectTaxonomicGroups(taxa, query) {
+  const term = normalizedTaxonName(query);
+  if (!term) return [];
+  const groups = (Array.isArray(taxa) ? taxa : [])
+    .filter(taxon => Number(taxon?.id) > 0 && TAXONOMIC_GROUP_RANKS.has(String(taxon?.rank || '').toLowerCase()));
+  const names = taxon => [taxon.name, taxon.preferred_common_name, taxon.common_name].map(normalizedTaxonName).filter(Boolean);
+  const exact = groups.filter(taxon => names(taxon).includes(term));
+  if (exact.length) return exact.slice(0, 10);
+  const prefix = groups.filter(taxon => names(taxon).some(name => name.startsWith(term)));
+  return (prefix.length ? prefix : groups).slice(0, 10);
+}
+
+export function speciesMatchesTaxonomicGroups(species, groups) {
+  const ids = new Set((Array.isArray(groups) ? groups : []).map(taxon => Number(taxon.id)).filter(id => id > 0));
+  const ancestors = species?.taxon?.ancestor_ids || species?.ancestor_ids || [];
+  if (ancestors.some(id => ids.has(Number(id)))) return true;
+  const names = new Set((Array.isArray(species?.ancestorsSearch) ? species.ancestorsSearch : []).map(normalizedTaxonName));
+  return (Array.isArray(groups) ? groups : []).some(taxon => [taxon.name, taxon.preferred_common_name, taxon.common_name]
+    .filter(Boolean).some(name => names.has(normalizedTaxonName(name))));
+}
+
+export function matchingTaxonomicGroupLabel(species, groups) {
+  const ancestors = new Set((species?.taxon?.ancestor_ids || species?.ancestor_ids || []).map(Number));
+  const match = (Array.isArray(groups) ? groups : []).find(taxon => ancestors.has(Number(taxon.id)));
+  if (!match) return '';
+  const name = match.name || match.preferred_common_name || match.common_name;
+  return name ? `${match.rank ? `${match.rank[0].toUpperCase()}${match.rank.slice(1)} · ` : ''}${name}` : '';
+}
+
