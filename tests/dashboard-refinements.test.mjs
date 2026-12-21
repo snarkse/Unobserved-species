@@ -190,13 +190,13 @@ test('markup: the season date lives in the wheel centre, abbreviated, and nowher
 
 // --- 4. Legend text --------------------------------------------------
 
-test('legend: the search-area entry is shortened; the swatch keeps the anchor fill', () => {
+test('legend: the approved map key names the active area and selected counties', () => {
   const model = buildGeoMapModel({ geometry, colors, anchorKey: `${config.centre.county}, ${config.centre.state}` });
   const card = geoMapCardHtml(model, { title: 'T', subtitle: 'S', anchorName: config.centre.county });
-  assert.ok(card.includes(`Search area (${model.includedCount} counties)`), 'shortened legend entry with the dynamic count');
-  assert.ok(!card.includes("anchor county's colour"), 'the parenthetical is removed');
-  assert.ok(card.includes(`background:${model.areaFill}`), 'the swatch is still painted in the resolved anchor fill');
-  assert.ok(card.includes('Anchor county'), 'the anchor legend entry is unchanged');
+  assert.ok(card.includes('Active search area'), 'the card identifies the active geographic area');
+  assert.ok(card.includes(`${model.includedCount} counties`), 'the included-county count is dynamic');
+  assert.ok(card.includes('Selected counties'), 'the map key explains the selected-area fill');
+  assert.ok(card.includes('Anchor county'), 'the anchor county is called out separately');
 });
 
 // --- 4b. The Sync control tops the stack ------------------------------

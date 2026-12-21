@@ -17,6 +17,12 @@ import {
 const DB = 'twin-cities-unobserved';
 const STORE = 'cache';
 const config = await loadConfig();
+const completeSnapshot = id => ({
+  refreshedAt: '2026-11-29T00:00:00.000Z',
+  counties: [{ county: 'Ramsey', state: 'MN', place_id: 13467, key: 'Ramsey, MN' }],
+  pool: [{ id, taxon: { id, rank: 'species', name: `Test species ${id}` } }],
+  recentFinds: [], diagnostics: { poolSize: 1 }
+});
 
 test('feature registry: built-in features carry stable ids, names, descriptions, and declared dependencies', () => {
   const registry = createFeatureRegistry();
@@ -132,15 +138,12 @@ test('geographic independence: cache identity is legacy for Home Base and distin
   assert.ok(other.cacheKey.includes('travel-site-test'));
 });
 
-test('Stage 1 preservation: the checkpoint fingerprint formula is byte-identical apart from the deliberate version bump', async () => {
+test('Stage 1 preservation: the checkpoint fingerprint reflects the approved backfill and checkpoint version', async () => {
   const data = await loadDataModule();
   const counties = config.area.counties.map(c => `${c.county}, ${c.state}:${c.place_id}`).join('|');
-  // Version 4 since the extension of the taxonomic eligibility
-  // correction to personal observation history (2026-11-30; the
-  // correction itself set 3): the bump invalidates rank-filtered
-  // checkpoints on purpose. The remaining components are the Stage 1
-  // formula exactly.
-  const expected = [4, 9701310, 3, '2026-11-21', counties].join('::');
+  // Version 6 records bounded fields and page-progress checkpoints;
+  // the seven-day baseline replaces the retired fixed calendar date.
+  const expected = [6, 9701310, 3, 7, counties].join('::');
   assert.equal(data.checkpointFingerprint(config, 9701310), expected);
 });
 
@@ -148,8 +151,9 @@ test('initialization: an existing config takes the existing-installation path an
   const idb = installFakeIndexedDB();
   installFakeLocalStorage();
   const data = await loadDataModule();
-  const cached = { refreshedAt: '2026-11-29T00:00:00.000Z', pool: [{ id: 7 }], recentFinds: [] };
-  await data.writeCache(cached);
+  const cached = completeSnapshot(7);
+  assert.equal(await data.writeCache(cached), true);
+  const storedCache = idb.peek(DB, STORE, data.CACHE_KEY);
   const checkpoint = { savedAt: 1760000000000, data: { fingerprint: 'keep-me' } };
   idb.seed(DB, STORE, data.CHECKPOINT_KEY, checkpoint);
   const result = await data.initializeInstallation(config);
@@ -157,7 +161,7 @@ test('initialization: an existing config takes the existing-installation path an
   assert.equal(result.blank, false);
   assert.equal(result.registry.userProfile.inaturalistUserId, 9701310);
   assert.equal(result.session.activeGeographicProfileId, 'home-base-twin-cities');
-  assert.deepEqual((await data.readCache()).data, cached);
+  assert.deepEqual(await data.readCache(), storedCache);
   assert.deepEqual(idb.peek(DB, STORE, data.CHECKPOINT_KEY), checkpoint);
 });
 
@@ -178,7 +182,8 @@ test('layout persistence: ensure writes the default once, preserves other record
   const idb = installFakeIndexedDB();
   const local = installFakeLocalStorage();
   const data = await loadDataModule();
-  await data.writeCache({ refreshedAt: 'x', pool: [] });
+  assert.equal(await data.writeCache(completeSnapshot(8)), true);
+  const storedCache = idb.peek(DB, STORE, data.CACHE_KEY);
   local.set('tcus-targets-v1', '[5]');
   const first = await data.ensureLayoutConfig();
   assert.equal(first.created, true);
@@ -194,5 +199,5 @@ test('layout persistence: ensure writes the default once, preserves other record
   // Layout work touched only its own key plus the pre-existing data cache.
   assert.deepEqual(idb.keys(DB, STORE).sort(), [data.CACHE_KEY, data.LAYOUT_KEY].sort());
   assert.equal(local.get('tcus-targets-v1'), '[5]');
-  assert.deepEqual((await data.readCache()).data, { refreshedAt: 'x', pool: [] });
+  assert.deepEqual(await data.readCache(), storedCache);
 });

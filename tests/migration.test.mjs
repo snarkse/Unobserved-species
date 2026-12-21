@@ -12,9 +12,15 @@ const config = await loadConfig();
 const idb = installFakeIndexedDB();
 const local = installFakeLocalStorage();
 const data = await loadDataModule();
+const completeSnapshot = () => ({
+  refreshedAt: '2026-11-29T00:00:00.000Z',
+  counties: [{ county: 'Ramsey', state: 'MN', place_id: 13467, key: 'Ramsey, MN' }],
+  pool: [{ id: 101, taxon: { id: 101, rank: 'species', name: 'Test species' } }],
+  recentFinds: [], diagnostics: { poolSize: 1 }
+});
 
 test('acceptance 6: existing cached data remains readable and untouched after migration', async () => {
-  const cached = { refreshedAt: '2026-11-29T00:00:00.000Z', pool: [{ id: 101 }], recentFinds: [] };
+  const cached = completeSnapshot();
   assert.equal(await data.writeCache(cached), true);
   const before = idb.peek(DB, STORE, data.CACHE_KEY);
   const result = await data.migrateProfiles(config);
@@ -22,7 +28,7 @@ test('acceptance 6: existing cached data remains readable and untouched after mi
   assert.equal(result.changed, true);
   assert.equal(result.persisted, true);
   const after = await data.readCache();
-  assert.deepEqual(after.data, cached);
+  assert.deepEqual(after, before, 'migration leaves the stored snapshot wrapper and payload unchanged');
   assert.deepEqual(idb.peek(DB, STORE, data.CACHE_KEY), before);
   const registry = await data.readProfileRegistry();
   assert.equal(registry.userProfile.inaturalistUserId, 9701310);
@@ -39,6 +45,7 @@ test('acceptance 8: running migration twice duplicates and damages nothing', asy
 });
 
 test('acceptance 7: targets, theme, zoom, and the checkpoint record are preserved', async () => {
+  assert.equal(await data.writeCache(completeSnapshot()), true);
   local.set('tcus-targets-v1', '[11,22]');
   local.set('tcus-theme', 'dark');
   local.set('tcus-zoom', '150');

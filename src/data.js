@@ -6,6 +6,7 @@ import { createFeatureRegistry } from './features.js';
 import { LAYOUT_KEY, buildDefaultLayout, validateLayout } from './layout.js';
 import { passesSpeciesSearch } from './species-search.js';
 import { normalizeINatOccurrence, matchGbifTaxon, fetchGbifOccurrences, groupOccurrenceEvidence } from './occurrence-evidence.js';
+import { canReuseRefreshInputs, makeIncrementalSeed, packRefreshInputs, unpackRefreshInputs, DELTA_OVERLAP_MS, MAX_DELTA_PAGES } from './refresh-planning.js';
 export { LAYOUT_KEY };
 
 export const API = 'https://api.inaturalist.org/v1';
@@ -598,11 +599,13 @@ async function responseSnippet(response) {
   } catch { return ''; }
 }
 
+let activeSyncMetrics = null;
 export async function apiGet(path, params = {}, signal, { timeoutMs = REQUEST_TIMEOUT_MS, maxAttempts = MAX_ATTEMPTS } = {}) {
   const url = new URL(`${API}/${path}`);
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     await waitForSlot(signal);
+    if (activeSyncMetrics) activeSyncMetrics.requestsByPath[path] = (activeSyncMetrics.requestsByPath[path] || 0) + 1;
     const attemptCtx = attemptSignal(signal, timeoutMs);
     let response;
     try {
@@ -1004,12 +1007,12 @@ async function loadINatOccurrenceEvidence({ taxon, profileId = 'default', placeI
   const taxonId = Number(taxon?.id ?? taxon?.taxon?.id);
   const places = [...new Set(placeIds.map(Number).filter(Number.isInteger))].sort((a,b)=>a-b);
   if (!taxonId || !places.length) return { source: 'inat', status: 'unavailable', records: [], total: 0, error: 'An iNaturalist taxon ID and county place IDs are required.' };
-  const cacheKey = `tcus-inat-occurrence-v1:${profileId}:${taxonId}:${places.join(',')}`;
+  const pageLimit = Math.max(1, Math.min(3, Math.floor(Number(maxPages) || 1)));
+  const cacheKey = `tcus-inat-occurrence-v2:${profileId}:${taxonId}:${places.join(',')}:pages-${pageLimit}`;
   const cached = await readRecord(cacheKey);
   const cacheAge = cached?.retrievedAt ? Date.now() - Date.parse(cached.retrievedAt) : Infinity;
   const cacheTtl = cached?.status === 'complete' ? OCCURRENCE_EVIDENCE_MAX_AGE : cached?.status === 'partial' ? 6 * 60 * 60 * 1000 : 15 * 60 * 1000;
   if (cached && cacheAge >= 0 && cacheAge < cacheTtl) return cached;
-  const pageLimit = Math.max(1, Math.min(3, Number(maxPages) || 1));
   const records = [];
   let total = 0;
   try {
@@ -1047,7 +1050,8 @@ async function loadINatOccurrenceEvidence({ taxon, profileId = 'default', placeI
 export async function loadGbifOccurrenceEvidence({ taxon, geometry, profileId = 'default', signal, onProgress, maxPages = 1 } = {}) {
   const scientificName = taxon?.scientificName || taxon?.name || taxon?.taxon?.name;
   const sourceTaxonId = taxon?.id ?? taxon?.taxon?.id ?? null;
-  const cacheKey = `tcus-gbif-occurrence-v1:${profileId}:${sourceTaxonId || evidenceScopeHash(String(scientificName || ''))}:${evidenceScopeHash(String(geometry || ''))}`;
+  const pageLimit = Math.max(1, Math.min(2, Math.floor(Number(maxPages) || 1)));
+  const cacheKey = `tcus-gbif-occurrence-v2:${profileId}:${sourceTaxonId || evidenceScopeHash(String(scientificName || ''))}:${evidenceScopeHash(String(geometry || ''))}:pages-${pageLimit}`;
   const cached = await readRecord(cacheKey);
   const age = cached?.retrievedAt ? Date.now() - Date.parse(cached.retrievedAt) : Infinity;
   const keepFor = cached?.status === 'complete' ? OCCURRENCE_EVIDENCE_MAX_AGE : cached?.status === 'partial' ? 6 * 60 * 60 * 1000 : 15 * 60 * 1000;
@@ -1065,7 +1069,7 @@ export async function loadGbifOccurrenceEvidence({ taxon, geometry, profileId = 
     };
   } else {
     const fetched = await fetchGbifOccurrences({
-      taxonKey: matchResult.match.sourceTaxonId, geometry, maxPages, signal, onProgress
+      taxonKey: matchResult.match.sourceTaxonId, geometry, maxPages: pageLimit, signal, onProgress
     });
     const grouped = groupOccurrenceEvidence(fetched.records || []);
     result = {
@@ -1251,14 +1255,15 @@ export function refreshData(args = {}) {
     });
   }
   activeRefreshSignal = args?.signal || null;
+  activeSyncMetrics = { startedAt: Date.now(), requestsByPath: {}, firstUsableMs: null };
   const sharedState = { checkpointSaved: false };
   activeRefresh = refreshDataRun(args, sharedState)
     .catch(e => { if (e && typeof e === 'object' && e.checkpointSaved === undefined) e.checkpointSaved = sharedState.checkpointSaved; throw e; })
-    .finally(() => { activeRefresh = null; activeRefreshSignal = null; });
+    .finally(() => { activeRefresh = null; activeRefreshSignal = null; activeSyncMetrics = null; });
   return activeRefresh;
 }
 
-async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal, geographicProfileId = null, firstLoginAt = null, cacheKey = CACHE_KEY, checkpointKey = CHECKPOINT_KEY } = {}, sharedState = { checkpointSaved: false }) {
+async function refreshDataRun({ config, mouStatuses = {}, onProgress, onPartial, signal, geographicProfileId = null, firstLoginAt = null, cacheKey = CACHE_KEY, checkpointKey = CHECKPOINT_KEY } = {}, sharedState = { checkpointSaved: false }) {
   // The User Profile is resolved from this run's configuration, and its
   // numeric ID drives every user-specific request below and the
   // checkpoint fingerprint.
@@ -1274,8 +1279,32 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal, ge
   // for a different configuration (see checkpointFingerprint).
   const fingerprint = checkpointFingerprint(config, userId);
   let checkpoint = await readCheckpoint(checkpointKey);
-  if (!checkpoint || checkpoint.fingerprint !== fingerprint) checkpoint = { fingerprint };
-  else sharedState.checkpointSaved = true; // a valid stored checkpoint was read and accepted
+  if (!checkpoint || checkpoint.fingerprint !== fingerprint) {
+    checkpoint = { fingerprint, scanStartedAt: new Date().toISOString() };
+    // A separate, generation-matched source record permits incremental refresh.
+    // Missing, old or incompatible source records always use a full scan.
+    const [previous, packedInputs] = await Promise.all([readCache(cacheKey), readRecord(`${cacheKey}:refresh-inputs-v1`)]);
+    if (previous?.data && activeSyncMetrics) activeSyncMetrics.firstUsableMs = 0;
+    const inputs = unpackRefreshInputs(packedInputs);
+    if (canReuseRefreshInputs(inputs, previous?.data, fingerprint)) {
+      try {
+        onProgress?.({ label: 'Checking changed observations', loaded: 0 });
+        const updatedSince = new Date(Date.parse(inputs.scanStartedAt) - DELTA_OVERLAP_MS).toISOString();
+        const changes = await allPages('observations', {
+          place_id: counties.map(c => c.place_id).join(','), updated_since: updatedSince
+        }, { signal, onProgress, label: 'Checking changed observations', maxPages: MAX_DELTA_PAGES });
+        const since = new Date(Date.now() - 45 * 86400000).toISOString().slice(0,10);
+        const seed = makeIncrementalSeed(inputs, changes, counties, currentMonthKey(), since, boundedObservation);
+        if (seed) Object.assign(checkpoint, seed, { refreshMode: 'incremental' });
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        // A large or unavailable delta cannot establish a safe checkpoint.
+        // Reacquire the complete data instead.
+      }
+    }
+    checkpoint.fullReconciledAt ||= checkpoint.scanStartedAt;
+    await writeCheckpoint(checkpoint, checkpointKey);
+  } else sharedState.checkpointSaved = true;
   onProgress?.({ label: 'Gathering species', loaded: Object.keys(checkpoint.countyRows || {}).length, total: counties.length, unit: 'counties' });
   let checkpointWrite = Promise.resolve();
   const saveCheckpoint = () => { checkpointWrite = checkpointWrite.then(async () => { sharedState.checkpointSaved = await writeCheckpoint(checkpoint, checkpointKey); }); return checkpointWrite; };
@@ -1300,14 +1329,87 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal, ge
     return project(rows);
   };
 
+  const month = currentMonthNumber();
+  const monthKey = currentMonthKey();
+  if (!checkpoint.monthRows || checkpoint.monthKey !== monthKey) { checkpoint.monthRows = {}; checkpoint.monthKey = monthKey; }
+  const since = new Date(Date.now() - 45 * 86400000).toISOString().slice(0,10);
+  const placeIds = counties.map(c => c.place_id).join(',');
+  const ensureRecentRows = async () => {
+    if (checkpoint.recentRows && checkpoint.scanSince !== since) delete checkpoint.recentRows;
+    if (!checkpoint.recentRows) {
+      checkpoint.recentRows = await stage('45-day observation scan', () => checkpointedPages(`recent-area:${since}`,'observations', {
+        place_id: placeIds, quality_grade: 'research,needs_id', d1: since, order_by: 'observed_on', order: 'desc'
+      }, '45-day observation scan', boundedObservations));
+      checkpoint.scanSince = since;
+      await saveCheckpoint();
+    }
+    return checkpoint.recentRows;
+  };
+  const ensureMonthRows = async county => {
+    if (!checkpoint.monthRows[county.key]) {
+      checkpoint.monthRows[county.key] = await stage(`${county.county} month ${month}`, () => checkpointedPages(`month:${monthKey}:${county.key}`,'observations/species_counts', {
+        place_id: county.place_id, quality_grade: 'research', month
+      }, `${county.county} month ${month}`, boundedCountRows));
+      await saveCheckpoint();
+    }
+    return { county, rows: checkpoint.monthRows[county.key] };
+  };
+  // On a first build, establish global exclusion and recency before showing
+  // any county rows. Every displayed row then has all required fields for
+  // its explicitly labeled subset of completed counties.
+  if (onPartial) {
+    if (!checkpoint.globalObserved) {
+      checkpoint.globalObserved = await stage('Global observer exclusion', () => checkpointedPages('global-observed','observations/species_counts', {
+        user_id: userId
+      }, 'Global observer exclusion', boundedCountRows));
+      await saveCheckpoint();
+    }
+    if (!checkpoint.userArea) {
+      checkpoint.userArea = await stage('Observer in-area species', () => checkpointedPages('user-area','observations/species_counts', {
+        user_id: userId, place_id: placeIds
+      }, 'Observer in-area species', boundedCountRows));
+      await saveCheckpoint();
+    }
+    await ensureRecentRows();
+  }
+  let partialBucket = -1, partialWork = Promise.resolve();
+  const publishPartial = () => {
+    if (!onPartial) return Promise.resolve();
+    const ready = counties.filter(c => Array.isArray(checkpoint.countyRows?.[c.key]) && Array.isArray(checkpoint.monthRows[c.key]));
+    const bucket = ready.length === 1 ? 0 : Math.floor(ready.length * 4 / counties.length);
+    if (!ready.length || ready.length === counties.length || bucket <= partialBucket) return partialWork;
+    partialBucket = bucket;
+    const countyRows = ready.map(county => ({ county, rows: checkpoint.countyRows[county.key] }));
+    const monthRows = ready.map(county => ({ county, rows: checkpoint.monthRows[county.key] }));
+    partialWork = partialWork.then(async () => {
+      const info = buildTaxonInfo(countyRows, monthRows, checkpoint.globalObserved, checkpoint.userArea);
+      for (const [id, t] of Object.entries(checkpoint.taxonInfo || {})) info.set(Number(id), t);
+      const rows = [...countyRows.flatMap(x => x.rows), ...monthRows.flatMap(x => x.rows), ...checkpoint.globalObserved, ...checkpoint.userArea];
+      // Unresolved ancestry can compromise global exclusion. Wait for the
+      // normal resolution pass if any such row is present.
+      if (rows.some(r => INFRASPECIES_RANKS.has(r?.taxon?.rank) && resolveSpeciesParentId(r.taxon, info) == null)) return;
+      const pool = buildPool({ countyRows, monthRows, globalObservedIds: resolveObservedSpeciesIds(checkpoint.globalObserved, info), recentRows: checkpoint.recentRows, mouStatuses, taxonInfo: info });
+      const ids = [...pool].sort((a,b)=>b.areaCount-a.areaCount).slice(0,20).map(s=>s.id);
+      const details = await loadSpeciesDetails({ pool }, ids, { signal });
+      if (details.detailLoad.missingIds.length || !details.pool.length) return;
+      if (activeSyncMetrics && activeSyncMetrics.firstUsableMs == null) activeSyncMetrics.firstUsableMs = Date.now() - activeSyncMetrics.startedAt;
+      onPartial({ pool: details.pool, counties, recentFinds: [], month, monthName: currentMonthName(), profileId: geographicProfileId,
+        partial: { completedCounties: ready.length, totalCounties: counties.length } });
+    }).catch(error => { if (signal?.aborted) throw error; console.warn('Partial preview unavailable', error); });
+    return partialWork;
+  };
+
   if (!checkpoint.countyRows) checkpoint.countyRows = {};
   const countyRows = await mapLimit(counties, 3, async county => {
-    if (checkpoint.countyRows[county.key]) return { county, rows: checkpoint.countyRows[county.key] };
-    const rows = await stage(`${county.county} Research Grade`, () => checkpointedPages(`county:${county.key}`,'observations/species_counts', {
+    let rows = checkpoint.countyRows[county.key];
+    if (!rows) {
+      rows = await stage(`${county.county} Research Grade`, () => checkpointedPages(`county:${county.key}`,'observations/species_counts', {
       place_id: county.place_id, quality_grade: 'research'
-    }, `${county.county} Research Grade`, boundedCountRows));
-    checkpoint.countyRows[county.key] = rows;
-    await saveCheckpoint();
+      }, `${county.county} Research Grade`, boundedCountRows));
+      checkpoint.countyRows[county.key] = rows;
+      await saveCheckpoint();
+    }
+    if (onPartial) { await ensureMonthRows(county); await publishPartial(); }
     onProgress?.({ label: 'County data ready', loaded: Object.keys(checkpoint.countyRows).length, total: counties.length, unit: 'counties' });
     return { county, rows };
   });
@@ -1326,18 +1428,7 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal, ge
   }
   const userArea = checkpoint.userArea;
 
-  const month = currentMonthNumber();
-  const monthKey = currentMonthKey();
-  if (!checkpoint.monthRows || checkpoint.monthKey !== monthKey) { checkpoint.monthRows = {}; checkpoint.monthKey = monthKey; }
-  const monthRows = await mapLimit(counties, 3, async county => {
-    if (checkpoint.monthRows[county.key]) return { county, rows: checkpoint.monthRows[county.key] };
-    const rows = await stage(`${county.county} month ${month}`, () => checkpointedPages(`month:${monthKey}:${county.key}`,'observations/species_counts', {
-      place_id: county.place_id, quality_grade: 'research', month
-    }, `${county.county} month ${month}`, boundedCountRows));
-    checkpoint.monthRows[county.key] = rows;
-    await saveCheckpoint();
-    return { county, rows };
-  });
+  const monthRows = await mapLimit(counties, 3, ensureMonthRows);
 
   // Taxonomic resolution (correction, 2026-11-30): the species_counts
   // phases above run WITHOUT a rank parameter, so their species rows
@@ -1375,28 +1466,7 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal, ge
   }
   const globalObservedIds = resolveObservedSpeciesIds(globalObserved, taxonInfo);
 
-  const since = new Date(Date.now() - 45 * 86400000).toISOString().slice(0,10);
-  const placeIds = counties.map(c => c.place_id).join(',');
-  // The scan window rolls daily, so a saved scan is only reused when it was
-  // calculated for this exact start date; yesterday's checkpoint must not
-  // silently satisfy today's scan.
-  if (checkpoint.recentRows && checkpoint.scanSince !== since) delete checkpoint.recentRows;
-  if (!checkpoint.recentRows) {
-    // No rank parameter (extension of the taxonomic correction to
-    // personal observation history, 2026-11-30): the scan must retrieve
-    // observations identified to infraspecies so buildPool can
-    // attribute their recency to the parent species. Rows that resolve
-    // to no species are ignored there, so the wider net changes nothing
-    // else about the scan.
-    const rows = await stage('45-day observation scan', () => checkpointedPages(`recent-area:${since}`,'observations', {
-      place_id: placeIds, quality_grade: 'research,needs_id', d1: since,
-      order_by: 'observed_on', order: 'desc'
-    }, '45-day observation scan', boundedObservations));
-    checkpoint.recentRows = rows;
-    checkpoint.scanSince = since;
-    await saveCheckpoint();
-  }
-  const recentRows = checkpoint.recentRows;
+  const recentRows = await ensureRecentRows();
 
   let pool = buildPool({ countyRows, globalObservedIds, monthRows, recentRows, mouStatuses, taxonInfo });
 
@@ -1442,6 +1512,27 @@ async function refreshDataRun({ config, mouStatuses = {}, onProgress, signal, ge
       recent45DayObservationRows: recentRows.length
     }
   };
+  // Publish source inputs before the snapshot. If either write fails, their
+  // generation mismatch prevents reuse on the next run. The complete snapshot
+  // remains the only data exposed to the interface.
+  const packedInputs = packRefreshInputs({
+    generation: data.refreshedAt, fingerprint, scanStartedAt: checkpoint.scanStartedAt,
+    fullReconciledAt: checkpoint.fullReconciledAt,
+    countyRows: checkpoint.countyRows, monthRows: checkpoint.monthRows,
+    monthKey: checkpoint.monthKey, recentRows: checkpoint.recentRows,
+    taxonInfo: checkpoint.taxonInfo || {}
+  });
+  if (activeSyncMetrics) {
+    const bytes = value => new TextEncoder().encode(JSON.stringify(value)).byteLength;
+    data.diagnostics.syncPerformance = {
+      mode: checkpoint.refreshMode || 'full',
+      elapsedBeforeSaveMs: Date.now() - activeSyncMetrics.startedAt,
+      firstUsableMs: activeSyncMetrics.firstUsableMs ?? (Date.now() - activeSyncMetrics.startedAt),
+      requestsByPath: { ...activeSyncMetrics.requestsByPath },
+      estimatedCacheBytes: bytes(data) + bytes(packedInputs)
+    };
+  }
+  await writeRecord(cacheKey + ':refresh-inputs-v1', packedInputs);
   const saved = await writeCache(data, cacheKey);
   if (saved) await clearCheckpoint(checkpointKey);
   // "Data retrieved" and "data persisted" are different outcomes: when the
@@ -1594,6 +1685,5 @@ export function poolDiagnostics(data) {
     topFive: [...pool].sort((a,b) => b.areaCount-a.areaCount).slice(0,5).map(s => s.commonName)
   };
 }
-
 
 

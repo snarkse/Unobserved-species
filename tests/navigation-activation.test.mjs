@@ -56,7 +56,7 @@ test('activation: each built-in feature shows exactly its declared views and hid
     'unobserved-species': ['list-view'],
     'speculative-species': ['speculative-view'],
     'recently-observed': ['recent-view'],
-    'saved-targets': ['list-view', 'targets-view'],
+    'saved-targets': ['targets-view'],
     'find-a-species': ['find-view'],
     'information': ['info-view'],
     'area-map': ['map-view']
@@ -76,18 +76,17 @@ test('activation: page -> tab closes the page view; tab -> page closes every tab
   assert.ok(activationVisibility(entries, 'unobserved-species').hide.includes('map-view'));
   assert.ok(activationVisibility(entries, 'unobserved-species').hide.includes('find-view'));
   const toTargets = activationVisibility(entries, 'saved-targets');
-  assert.deepEqual(toTargets.show, ['list-view', 'targets-view']);
+  assert.deepEqual(toTargets.show, ['targets-view']);
   assert.ok(toTargets.hide.includes('find-view') && toTargets.hide.includes('recent-view'));
   const toMap = activationVisibility(entries, 'area-map');
   assert.deepEqual(toMap.hide, ['list-view', 'speculative-view', 'find-view', 'info-view', 'recent-view', 'targets-view']);
 });
 
-test('activation: the shared list view survives a Home <-> Targets switch and only that switch', () => {
+test('activation: the Unobserved list view is hidden in Targets', () => {
   const entries = defaultEntries();
-  // list-view is declared by both features: it is in neither hide set.
+  // Only Unobserved owns list-view; Targets has its own empty/list view.
   assert.ok(!activationVisibility(entries, 'unobserved-species').hide.includes('list-view'));
-  assert.ok(!activationVisibility(entries, 'saved-targets').hide.includes('list-view'));
-  // But Recently observed does not declare it, so it hides there.
+  assert.ok(activationVisibility(entries, 'saved-targets').hide.includes('list-view'));
   assert.ok(activationVisibility(entries, 'recently-observed').hide.includes('list-view'));
 });
 
@@ -122,7 +121,7 @@ test('activation: tabViewVisibility keeps its established contract alongside the
   const entries = defaultEntries();
   // Stage 2B.1: the tab union includes the Speculative view, so it
   // joins the hide sets - the contract itself is unchanged.
-  assert.deepEqual(tabViewVisibility(entries, 'saved-targets'), { show: ['list-view', 'targets-view'], hide: ['speculative-view', 'recent-view'] });
+  assert.deepEqual(tabViewVisibility(entries, 'saved-targets'), { show: ['targets-view'], hide: ['list-view', 'speculative-view', 'recent-view'] });
   assert.deepEqual(tabViewVisibility(entries, 'unobserved-species'), { show: ['list-view'], hide: ['speculative-view', 'recent-view', 'targets-view'] });
   assert.deepEqual(tabViewVisibility(entries, 'speculative-species'), { show: ['speculative-view'], hide: ['list-view', 'recent-view', 'targets-view'] });
   // The generalization agrees with the tab contract on the tab-owned
@@ -243,12 +242,12 @@ test('applyActivation: the mandated transition sequences keep exactly one presen
     ['find-a-species', 'area-map', 'information', 'unobserved-species'],
     ['information', 'find-a-species', 'area-map', 'unobserved-species'],
     // Repeated transitions and tab changes interleaved with pages,
-    // including the Targets shared-view case and a non-default tab.
+    // including the separate Targets view and a non-default tab.
     ['saved-targets', 'area-map', 'saved-targets', 'find-a-species', 'recently-observed', 'information', 'saved-targets']
   ];
   const expectedViews = {
     'unobserved-species': ['list-view'], 'recently-observed': ['recent-view'],
-    'saved-targets': ['list-view', 'targets-view'], 'find-a-species': ['find-view'],
+    'saved-targets': ['targets-view'], 'find-a-species': ['find-view'],
     'information': ['info-view'], 'area-map': ['map-view']
   };
   for (const seq of sequences) {

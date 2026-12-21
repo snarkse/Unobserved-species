@@ -60,7 +60,9 @@ test('refresh builds the expected pool from the configured identity', async () =
   const idb = installFakeIndexedDB();
   const data = await loadDataModule('export { allPages };');
   const calls = installFetchStub(makeHandler({ failMonth: false }));
-  const result = await data.refreshData({ config: small });
+  // Pin first login so this fixture exercises the approved seven-day
+  // initial backfill deterministically rather than depending on wall time.
+  const result = await data.refreshData({ config: small, firstLoginAt: '2026-11-28T12:00:00.000Z' });
   assert.deepEqual(result.pool.map(s => s.id).sort((a, b) => a - b), [101, 102]);
   assert.equal(result.pool.find(s => s.id === 101).areaCount, 6);
   assert.equal(result.diagnostics.globalObservedSpecies, 1);
@@ -87,14 +89,12 @@ test('refresh builds the expected pool from the configured identity', async () =
 test('acceptance 5: changing the configured identity changes query inputs and the checkpoint fingerprint', async () => {
   installFakeIndexedDB();
   const data = await loadDataModule('export { allPages };');
-  // Fingerprint: the identity is a component. The version component is 4
-  // since the extension of the taxonomic eligibility correction to
-  // personal observation history (2026-11-30; the correction itself set
-  // 3): the bump deliberately invalidates checkpoints written under the
-  // rank-filtered semantics (versions 1-3), which must never be resumed
-  // into the corrected pipeline. Every other component is unchanged.
+  // Fingerprint: the identity and recent-find backfill window are
+  // components. Version 6 records bounded source fields and page-progress
+  // checkpoint semantics; the seven-day backfill replaces the old fixed
+  // calendar date.
   const legacy = [
-    4, 9701310, 3, '2026-11-21',
+    6, 9701310, 3, 7,
     config.area.counties.map(c => `${c.county}, ${c.state}:${c.place_id}`).join('|')
   ].join('::');
   assert.equal(data.checkpointFingerprint(config, 9701310), legacy);
@@ -138,4 +138,43 @@ test('acceptance 12: a failed sync checkpoints, and the next run resumes without
     u.pathname.endsWith('observations/species_counts') && !u.searchParams.has('user_id') && !u.searchParams.has('month'));
   assert.equal(countyPhaseCalls.length, 0);
   assert.equal(userIdParams(calls).filter(id => id === '9701310').length, 2, 'only the recent-finds requests remain user-specific');
+});
+
+test('first build publishes labeled complete-county rows and the next refresh reuses unchanged counties', async () => {
+  installFakeIndexedDB();
+  const data = await loadDataModule('export { allPages };');
+  const handler = makeHandler({ failMonth: false });
+  installFetchStub(url => url.searchParams.has('updated_since') ? jsonResponse(page([])) : handler(url));
+  const partials = [];
+  const first = await data.refreshData({ config: small, onPartial: p => partials.push(p) });
+  assert.equal(first.persisted, true);
+  assert.ok(partials.length > 0);
+  assert.equal(partials[0].partial.completedCounties, 1);
+  assert.equal(partials[0].partial.totalCounties, 2);
+  assert.ok(partials[0].pool.every(s => s.detailLoaded));
+  assert.ok(partials.every(p => !p.pool.some(s => s.id === 104)));
+  const calls = installFetchStub(url => url.searchParams.has('updated_since') ? jsonResponse(page([])) : handler(url));
+  const second = await data.refreshData({ config: small });
+  assert.equal(second.diagnostics.syncPerformance.mode, 'incremental');
+  assert.equal(second.diagnostics.syncPerformance.firstUsableMs, 0);
+  assert.ok(second.diagnostics.syncPerformance.requestsByPath.observations > 0);
+  assert.ok(second.diagnostics.syncPerformance.estimatedCacheBytes > 0);
+  assert.deepEqual(second.pool.map(s => [s.id,s.areaCount]).sort(), first.pool.map(s => [s.id,s.areaCount]).sort());
+  assert.ok(calls.some(u => u.searchParams.has('updated_since')));
+  assert.equal(calls.filter(u => u.pathname.endsWith('observations/species_counts') &&
+    !u.searchParams.has('user_id')).length, 0, 'unchanged county and monthly counts are reused');
+
+  const changed = { id: 7000, taxon: taxonA, place_ids: [13467], observed_on: new Date().toISOString().slice(0,10), quality_grade: 'research' };
+  const changedCalls = installFetchStub(url => {
+    const q = url.searchParams;
+    if (q.has('updated_since')) return jsonResponse(page([changed]));
+    if (url.pathname.endsWith('observations/species_counts') && q.get('place_id') === '13467' && !q.has('month') && !q.has('user_id'))
+      return jsonResponse(page([row(taxonA, 8), row(taxonG, 40)]));
+    return handler(url);
+  });
+  const third = await data.refreshData({ config: small });
+  assert.equal(third.pool.find(s => s.id === 101).areaCount, 9);
+  assert.ok(changedCalls.some(u => u.searchParams.get('place_id') === '13467' && u.searchParams.has('month')));
+  assert.equal(changedCalls.filter(u => u.pathname.endsWith('observations/species_counts') &&
+    u.searchParams.get('place_id') === '13470').length, 0);
 });

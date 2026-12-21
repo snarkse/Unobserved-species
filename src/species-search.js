@@ -44,8 +44,7 @@ function normalizedTaxonName(value) {
   return String(value || '').normalize('NFKD').replace(/[’‘]/g, "'").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
-// Prefer an exact higher-rank name, then a prefix match, and finally the
-// API's relevance-ranked higher taxa. Species-level results are omitted:
+// Prefer an exact higher-rank name, then a prefix match. Species-level results are omitted:
 // those are already matched directly from the local pool.
 export function selectTaxonomicGroups(taxa, query) {
   const term = normalizedTaxonName(query);
@@ -56,7 +55,7 @@ export function selectTaxonomicGroups(taxa, query) {
   const exact = groups.filter(taxon => names(taxon).includes(term));
   if (exact.length) return exact.slice(0, 10);
   const prefix = groups.filter(taxon => names(taxon).some(name => name.startsWith(term)));
-  return (prefix.length ? prefix : groups).slice(0, 10);
+  return prefix.slice(0, 10);
 }
 
 export function speciesMatchesTaxonomicGroups(species, groups) {
@@ -68,6 +67,12 @@ export function speciesMatchesTaxonomicGroups(species, groups) {
     .filter(Boolean).some(name => names.has(normalizedTaxonName(name))));
 }
 
+// A local name match must not hide other members of a resolved group.
+export function matchingSpeciesWithGroups(species, query, groups = []) {
+  return species.filter(row => passesSpeciesSearch(row, query) ||
+    (groups.length > 0 && speciesMatchesTaxonomicGroups(row, groups)));
+}
+
 export function matchingTaxonomicGroupLabel(species, groups) {
   const ancestors = new Set((species?.taxon?.ancestor_ids || species?.ancestor_ids || []).map(Number));
   const match = (Array.isArray(groups) ? groups : []).find(taxon => ancestors.has(Number(taxon.id)));
@@ -75,4 +80,3 @@ export function matchingTaxonomicGroupLabel(species, groups) {
   const name = match.name || match.preferred_common_name || match.common_name;
   return name ? `${match.rank ? `${match.rank[0].toUpperCase()}${match.rank.slice(1)} · ` : ''}${name}` : '';
 }
-

@@ -35,9 +35,13 @@ const GENUS_LINARIA = { id: 8001, rank: 'genus', name: 'Linaria', ancestor_ids: 
 
 const TAXA_BY_ID = { 1: KINGDOM, 4001: GENUS_FLY, 5001: SP_FLY, 4002: GENUS_VOLANS, 6001: SP_OTHER };
 
-const obs = (id, taxon, observed_on, placeName = 'Buncombe County') => ({
-  id, observed_on, quality_grade: 'research', taxon, place: placeName ? { name: placeName } : null
+const obs = (id, taxon, observed_on, placeName = 'Ramsey County') => ({
+  id, observed_on, quality_grade: 'research', taxon,
+  place_ids: [13467], place: placeName ? { id: 13467, name: placeName } : null
 });
+const COUNTY_SCOPE = [{ county: 'Ramsey', state: 'MN', place_id: 13467, key: 'Ramsey, MN' }];
+const FIRST_LOGIN_AT = '2026-11-28T12:00:00.000Z';
+const fetchLocalFinds = data => data.fetchRecentFinds(9701310, COUNTY_SCOPE, { firstLoginAt: FIRST_LOGIN_AT });
 
 // Fetch stub for fetchRecentFinds: the window retrieval honours the
 // sliding-window contract (id ascending, id_above), the taxa endpoint
@@ -65,23 +69,23 @@ function findsHandler({ windowObs, earliestByTaxon = {} }) {
 }
 const loadFinds = () => loadDataModule('export { fetchRecentFinds };');
 
-test('extension 1: a subspecies observation is retrieved and appears in Recently Observed as its parent species', async () => {
+test('extension 1: an in-area subspecies observation appears as its parent species', async () => {
   const data = await loadFinds();
-  const subObs = obs(11, SUB_FLY, '2026-11-25'); // Buncombe County, NC - outside the Home Base
+  const subObs = obs(11, SUB_FLY, '2026-11-25');
   const calls = installFetchStub(findsHandler({ windowObs: [subObs], earliestByTaxon: { 5001: subObs } }));
-  const finds = await data.fetchRecentFinds(9701310);
+  const finds = await fetchLocalFinds(data);
   assert.equal(finds.length, 1);
   assert.equal(finds[0].taxon.id, 5001, 'the entry identity is the parent species');
   assert.equal(finds[0].taxon.name, 'Glaucomys sabrinus');
   assert.equal(finds[0].taxon.preferred_common_name, 'Northern Flying Squirrel');
   assert.equal(finds[0].firstObserved, '2026-11-25');
-  assert.equal(finds[0].county, 'Buncombe County');
+  assert.equal(finds[0].county, 'Ramsey, MN');
   const windowCall = calls.find(u => u.pathname.endsWith('observations') && !u.searchParams.has('taxon_id'));
   assert.ok(windowCall, 'the window retrieval happened');
   assert.equal(windowCall.searchParams.get('user_id'), '9701310', 'observer identity preserved');
-  assert.equal(windowCall.searchParams.get('d1'), '2026-11-21', 'date window preserved');
+  assert.equal(windowCall.searchParams.get('d1'), '2026-11-21', 'seven-day first-login backfill preserved');
   assert.ok(!windowCall.searchParams.has('rank'), 'no rank restriction on the retrieval');
-  assert.ok(!windowCall.searchParams.has('place_id'), 'no place restriction: finds are global, like the exclusion');
+  assert.equal(windowCall.searchParams.get('place_id'), '13467', 'Recent Finds acquisition is scoped to the profile counties');
   assert.ok(calls.some(u => u.pathname.endsWith('taxa')), 'the missing ancestors were completed from the taxa endpoint');
 });
 
@@ -89,7 +93,7 @@ test('extension 2: the entry preserves the actual infraspecies identification as
   const data = await loadFinds();
   const subObs = obs(11, SUB_FLY, '2026-11-25');
   installFetchStub(findsHandler({ windowObs: [subObs], earliestByTaxon: { 5001: subObs } }));
-  const finds = await data.fetchRecentFinds(9701310);
+  const finds = await fetchLocalFinds(data);
   assert.equal(finds.length, 1);
   assert.deepEqual(finds[0].identifiedAs, {
     id: 5011, name: 'Glaucomys sabrinus coloratus',
@@ -101,9 +105,9 @@ test('extension 2: the entry preserves the actual infraspecies identification as
 
 test('extension 3: a species-rank personal observation behaves exactly as before', async () => {
   const data = await loadFinds();
-  const spObs = obs(11, SP_FLY, '2026-11-26', 'Dakota County');
+  const spObs = obs(11, SP_FLY, '2026-11-26', 'Ramsey County');
   const calls = installFetchStub(findsHandler({ windowObs: [spObs], earliestByTaxon: { 5001: spObs } }));
-  const finds = await data.fetchRecentFinds(9701310);
+  const finds = await fetchLocalFinds(data);
   assert.equal(finds.length, 1);
   assert.equal(finds[0].taxon.id, 5001);
   assert.equal(finds[0].identifiedAs, null, 'no qualification for a species-rank find');
@@ -115,7 +119,7 @@ test('extension 4: multiple infraspecies of one parent produce a single find, da
   const data = await loadFinds();
   const windowObs = [obs(11, SUB_FLY, '2026-11-28'), obs(12, SUB_FLY2, '2026-11-25'), obs(13, SP_FLY, '2026-11-29')];
   installFetchStub(findsHandler({ windowObs, earliestByTaxon: { 5001: obs(12, SUB_FLY2, '2026-11-25') } }));
-  const finds = await data.fetchRecentFinds(9701310);
+  const finds = await fetchLocalFinds(data);
   assert.equal(finds.length, 1, 'one parent-species entry, not one per infraspecies');
   assert.equal(finds[0].taxon.id, 5001);
   assert.equal(finds[0].firstObserved, '2026-11-25', 'the earliest observation of the parent, in any form');
@@ -126,7 +130,7 @@ test('extension 5: a similar name never assigns the wrong parent - ancestry deci
   const data = await loadFinds();
   const trapObs = obs(11, SUB_TRAP, '2026-11-25');
   installFetchStub(findsHandler({ windowObs: [trapObs], earliestByTaxon: { 6001: trapObs } }));
-  const finds = await data.fetchRecentFinds(9701310);
+  const finds = await fetchLocalFinds(data);
   assert.equal(finds.length, 1);
   assert.equal(finds[0].taxon.id, 6001, 'the parent is Southern Flying Squirrel, per the ancestry, not the name');
   assert.equal(finds[0].identifiedAs.id, 6011);
@@ -137,7 +141,7 @@ test('extension 6: an unresolvable taxon and an above-species observation form n
   const data = await loadFinds();
   const windowObs = [obs(11, ORPHAN_SUB, '2026-11-25'), obs(12, GENUS_LINARIA, '2026-11-25')];
   const calls = installFetchStub(findsHandler({ windowObs }));
-  const finds = await data.fetchRecentFinds(9701310);
+  const finds = await fetchLocalFinds(data);
   assert.deepEqual(finds, [], 'nothing is guessed into a species');
   assert.equal(calls.filter(u => u.searchParams.has('taxon_id') && u.pathname.endsWith('observations')).length, 0, 'no first-find lookup is wasted on unresolvable taxa');
 });
@@ -150,7 +154,7 @@ test('extension 7: sliding-window pagination retrieves an infraspecies observati
     windowObs: [...filler, subObs],
     earliestByTaxon: { 6001: filler[0], 5001: subObs }
   }));
-  const finds = await data.fetchRecentFinds(9701310);
+  const finds = await fetchLocalFinds(data);
   const windowCalls = calls.filter(u => u.pathname.endsWith('observations') && !u.searchParams.has('taxon_id'));
   assert.ok(windowCalls.length >= 2, 'the window paged');
   assert.ok(windowCalls.some(u => u.searchParams.has('id_above')), 'the sliding window advanced by id_above');
@@ -165,7 +169,7 @@ test('extension 8: a parent first observed before the window, through an infrasp
   const data = await loadFinds();
   const windowObs = [obs(11, SUB_FLY, '2026-11-25')];
   installFetchStub(findsHandler({ windowObs, earliestByTaxon: { 5001: obs(5, SUB_FLY, '2026-07-13') } }));
-  const finds = await data.fetchRecentFinds(9701310);
+  const finds = await fetchLocalFinds(data);
   assert.deepEqual(finds, [], 'the species was already observed (as the subspecies) before the window opened');
 });
 
@@ -194,12 +198,12 @@ test('extension 9: the 45-day scan attributes infraspecies recency to the parent
   assert.equal(pool[0].lastObservationId, 31, 'the most recent observation is the subspecies one');
 });
 
-test('extension 10: refresh integration - an out-of-area subspecies record excludes the parent and lists the find', async () => {
+test('extension 10: an out-of-area subspecies excludes the parent but is not a This Location find', async () => {
   installFakeLocalStorage();
   installFakeIndexedDB();
   const data = await loadDataModule();
   const config = smallConfig(await loadConfig());
-  const subObs = obs(41, SUB_FLY, '2026-11-25'); // Buncombe County, NC - outside the Home Base
+  const subObs = { ...obs(41, SUB_FLY, '2026-11-25', 'Buncombe County, NC'), place_ids: [99999] };
   const page = rows => ({ total_results: rows.length, results: rows });
   const row = (taxon, count) => ({ taxon, count });
   const calls = installFetchStub(url => {
@@ -213,7 +217,7 @@ test('extension 10: refresh integration - an out-of-area subspecies record exclu
     }
     if (path === 'observations') {
       if (q.has('taxon_id')) return jsonResponse({ total_results: 1, results: [subObs] });
-      if (q.get('user_id')) return jsonResponse({ total_results: 1, results: [subObs] }); // Recent personal finds window
+      if (q.get('user_id')) return jsonResponse({ total_results: 0, results: [] }); // county-filtered Recent Finds window
       return jsonResponse({ total_results: 0, results: [] }); // 45-day area scan
     }
     if (path === 'taxa') {
@@ -221,15 +225,12 @@ test('extension 10: refresh integration - an out-of-area subspecies record exclu
     }
     throw new Error(`unexpected request: ${url}`);
   });
-  const result = await data.refreshData({ config });
+  const result = await data.refreshData({ config, firstLoginAt: FIRST_LOGIN_AT });
   assert.ok(!result.pool.some(s => s.id === 5001), 'the parent species is excluded from Unobserved Species');
   assert.equal(result.diagnostics.globalObservedSpecies, 1, 'the global set resolves the subspecies record to its parent');
-  assert.equal(result.recentFinds.length, 1, 'the find is listed in Recently Observed');
-  assert.equal(result.recentFinds[0].taxon.id, 5001);
-  assert.equal(result.recentFinds[0].identifiedAs.id, 5011);
-  assert.equal(result.recentFinds[0].firstObserved, '2026-11-25');
+  assert.equal(result.recentFinds.length, 0, 'no qualifying new observation belongs to this profile area');
   const observationCalls = calls.filter(u => u.pathname.endsWith('observations'));
-  assert.ok(observationCalls.length >= 3, 'scan, finds window, and first-find lookup all ran');
+  assert.ok(observationCalls.length >= 2, 'the area scan and profile-scoped finds window both ran');
   assert.ok(observationCalls.every(u => !u.searchParams.has('rank')), 'no observations request carries a rank parameter');
 });
 

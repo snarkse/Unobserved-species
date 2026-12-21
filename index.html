@@ -30,7 +30,7 @@
             <div class="pills-summary"><span class="pills-summary-text" id="pills-summary-text">Not yet synced · waiting for iNaturalist data</span><button type="button" class="pills-toggle" id="pills-toggle" aria-expanded="false" aria-controls="pills-details">Details</button></div>
             <div class="pills-details" id="pills-details">
               <div class="context-chips"><span>35 counties · centered on St. Paul</span><span>Research Grade · 3+ observations</span><span>Global observer exclusion</span></div>
-              <div class="sync-meta" id="sync-meta">Not yet synced · waiting for iNaturalist data</div>
+              <div class="sync-meta" id="sync-meta">Not yet synced · waiting for iNaturalist data</div><small id="sync-performance" class="sync-performance" hidden></small>
             </div>
           </div>
         </div>
@@ -63,11 +63,11 @@
       <button id="tab-unobserved" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="list-view" tabindex="0" data-feature-entry="unobserved-species">Unobserved</button>
       <button id="tab-speculative" class="tab" type="button" role="tab" aria-selected="false" aria-controls="speculative-view" tabindex="-1" data-feature-entry="speculative-species">Speculative</button>
       <button id="tab-recent" class="tab" type="button" role="tab" aria-selected="false" aria-controls="recent-view" tabindex="-1" data-feature-entry="recently-observed">Recently Found</button>
-      <button id="tab-targets" class="tab" type="button" role="tab" aria-selected="false" aria-controls="list-view targets-view" tabindex="-1" data-feature-entry="saved-targets">Targets <span id="target-count" class="tiny-count">0</span></button>
+        <button id="tab-targets" class="tab" type="button" role="tab" aria-selected="false" aria-controls="targets-view" tabindex="-1" data-feature-entry="saved-targets">Targets <span id="target-count" class="tiny-count">0</span></button>
     </nav>
 
     <main>
-      <section id="list-view" class="view" role="tabpanel" aria-labelledby="tab-unobserved" data-feature-view="unobserved-species saved-targets">
+      <section id="list-view" class="view" role="tabpanel" aria-labelledby="tab-unobserved" data-feature-view="unobserved-species">
         <div class="filters card">
           <div class="filter-grid">
             <label class="wide">Search species or higher group<input id="search" type="search" placeholder="Common name, scientific name, family, order…"></label>
@@ -80,6 +80,7 @@
           <div class="filter-bottom"><label class="check-filter"><input type="checkbox" id="month-filter"><span id="month-label">Seen in Current Month?</span></label><button id="clear-filters" class="text-button">Clear filters</button></div>
         </div>
         <div class="list-heading"><div><h2 id="list-title">Unobserved species</h2><p id="result-count" class="muted">Waiting for data…</p></div><label class="page-size">Per page <select id="page-size-select" aria-label="Species per page"><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option></select></label></div>
+        <p id="partial-list-status" class="partial-list-status" role="status" hidden></p>
         <div id="species-list" class="species-list"><div class="empty-state"><div class="loader"></div><h3>Loading the field list</h3><p>Connecting to iNaturalist and assembling the 35-county species pool.</p></div></div>
         <div id="pagination" class="pagination"></div>
       </section>

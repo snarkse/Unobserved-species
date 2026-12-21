@@ -17,6 +17,21 @@ test('scheduler constants are unchanged: 1,100 ms spacing, 5 attempts, 30 s time
   assert.equal(data.REQUEST_TIMEOUT_MS, 30000);
 });
 
+test('higher-taxonomy lookup uses one autocomplete request and caches the lightweight result', async () => {
+  const data = await loadDataModule(EXTRA);
+  const calls = installFetchStub(url => {
+    assert.equal(url.pathname, '/v1/taxa/autocomplete');
+    assert.equal(url.searchParams.get('q'), 'Orchidaceae');
+    return jsonResponse([{ id: 47126, rank: 'family', name: 'Orchidaceae', preferred_common_name: 'orchids', ancestor_ids: [47126, 47125] }]);
+  });
+  const first = await data.lookupHigherTaxa('Orchidaceae');
+  const second = await data.lookupHigherTaxa('Orchidaceae');
+  assert.equal(first[0].id, 47126);
+  assert.equal(first[0].rank, 'family');
+  assert.deepEqual(second, first);
+  assert.equal(calls.length, 1);
+});
+
 test('HTTP 403 is never retried and surfaces its response body as diagnostics', async () => {
   const data = await loadDataModule(EXTRA);
   const calls = installFetchStub(() => jsonResponse('Result window is too large, page x size must be less than or equal to [10000]', { status: 403 }));

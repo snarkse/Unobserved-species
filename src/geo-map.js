@@ -1,8 +1,9 @@
 /* Twin Cities Unobserved Species Search - static geographic map card
  * (Refined Balanced Dashboard, milestone 4)
  *
- * PRESENTATION ONLY, and static by construction: this module renders
- * an inline SVG from the prepared geometry asset
+ * PRESENTATION ONLY, and non-interactive by construction: this module renders
+ * an inline SVG from the prepared geometry asset, with a restrained
+ * CSS-only pulse on the anchor marker
  * (data/county-geometry.json, see GEOMETRY.md) and the existing
  * county colour assignments (data/county_colors.json). It attaches
  * no event handlers, offers no click/hover/zoom/selection behaviour,
@@ -76,6 +77,19 @@ function edgeKey(a,b) {
   const point=p=>`${Number(p[0]).toFixed(5)},${Number(p[1]).toFixed(5)}`;
   const pa=point(a),pb=point(b);
   return pa<pb?`${pa}|${pb}`:`${pb}|${pa}`;
+}
+function selectedAreaBoundaryPaths(counties, project) {
+  const edges=new Map();
+  for(const county of counties){
+    const polygons=county.geometry?.type==='Polygon'?[county.geometry.coordinates]:county.geometry?.type==='MultiPolygon'?county.geometry.coordinates:[];
+    for(const polygon of polygons)for(const ring of polygon)for(let i=0;i<ring.length-1;i++){
+      const a=ring[i],b=ring[i+1],key=edgeKey(a,b);
+      if(key.split('|')[0]===key.split('|')[1])continue;
+      if(!edges.has(key))edges.set(key,{count:0,a,b});
+      edges.get(key).count++;
+    }
+  }
+  return [...edges.values()].filter(edge=>edge.count===1).map(edge=>linePath([edge.a,edge.b],project));
 }
 function countyEdges(county) {
   const out=[];
@@ -165,7 +179,8 @@ function starPoints(cx, cy, rOuter, rInner) {
 // caller then shows the placeholder.
 export const GEO_MAP_STYLE = Object.freeze({
   selected:'#DCEBDC', neighbor:'#F5F3EC', anchor:'#B8D1BA',
-  countyLine:'#64796D', stateLine:'#52645B', anchorLine:'#365D46',
+  countyLine:'#64796D', stateLine:'#547B87', areaOutline:'#365D46',
+  areaOutlineHalo:'#FFFEFA', anchorLine:'#365D46',
   fullOpacity:1, frameOpacity:0.70, fadeStart:0.85,
 });
 
@@ -206,6 +221,7 @@ export function buildGeoMapModel({ geometry, colors: _colors, anchorKey, include
     areaFill:GEO_MAP_STYLE.selected,
     anchorFill:GEO_MAP_STYLE.anchor,
     areaStroke:GEO_MAP_STYLE.countyLine,
+    areaOutlinePaths:selectedAreaBoundaryPaths(included,proj.project),
     counties: countyModels,
     includedCount: included.length,
     neighborCount: countyModels.filter(c=>!c.included).length,
@@ -229,16 +245,20 @@ function stateLabelPosition(stateCounties, proj) {
 }
 
 // The card's inner HTML: title block, the SVG map, and the legend.
-// Pure string building - no DOM, no handlers.
+// Pure string building - no DOM or handlers; the anchor pulse is CSS-only.
 export function geoMapSvg(model) {
   const neighbors = model.counties.filter(c => !c.included).map(c => c.paths.map(d => `<path d="${d}"/>`).join('')).join('');
   const included = model.counties.filter(c => c.included && !c.anchor).map(c => c.paths.map(d => `<path d="${d}"/>`).join('')).join('');
   const states = model.states.map(s => s.paths.map(d => `<path d="${d}"/>`).join('')).join('');
   const labels = '';
   const anchorPaths = model.anchor.paths.map(d => `<path d="${d}"/>`).join('');
+  const areaOutlineHalo=(model.areaOutlinePaths||[]).map(d=>`<path d="${d}"/>`).join('');
+  const areaOutline=(model.areaOutlinePaths||[]).map(d=>`<path d="${d}"/>`).join('');
   const marker=model.anchor.marker, f=model.frame, maskId=`geo-frame-fade-${model.anchor.key.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`;
   const strip=f.side*0.15;
-  return `<svg class="geo-svg" viewBox="${model.viewBox}" role="img" aria-label="Regional map of ${model.includedCount} selected counties. The selected county area and surrounding county borders are visible, with state lines and ${esc(model.anchor.name)} marked as the anchor county.">
+  const pulseRadius=marker.outerRadius*1.2;
+  const anchorPulses=[0,1].map(i=>`<circle class="geo-anchor-pulse" cx="${marker.x}" cy="${marker.y}" r="${pulseRadius}" style="animation-delay:${i?-1.1:0}s"/>`).join('');
+  return `<svg class="geo-svg" viewBox="${model.viewBox}" role="img" aria-label="Regional map of ${model.includedCount} selected counties, outlined around the outside. State borders are shown in blue-green over county lines. ${esc(model.anchor.name)} is marked with a pulsing double-ring anchor.">
     <defs>
       <linearGradient id="${maskId}-left"><stop offset="0" stop-color="#D9D9D9"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
       <linearGradient id="${maskId}-right" x1="1" x2="0"><stop offset="0" stop-color="#D9D9D9"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
@@ -255,9 +275,12 @@ export function geoMapSvg(model) {
     <g mask="url(#${maskId})">
       <g class="geo-neighbors">${neighbors}</g>
       <g class="geo-included">${included}</g>
+      <g class="geo-anchor">${anchorPaths}</g>
+      <g class="geo-area-outline-halo" aria-hidden="true">${areaOutlineHalo}</g>
+      <g class="geo-area-outline" aria-hidden="true">${areaOutline}</g>
       <g class="geo-states">${states}</g>
       ${labels}
-      <g class="geo-anchor">${anchorPaths}<circle cx="${marker.x}" cy="${marker.y}" r="${marker.outerRadius}" class="geo-anchor-halo"/><circle cx="${marker.x}" cy="${marker.y}" r="${marker.innerRadius}" class="geo-anchor-dot"/></g>
+      <g class="geo-anchor-marker" aria-hidden="true">${anchorPulses}<circle cx="${marker.x}" cy="${marker.y}" r="${marker.outerRadius}" class="geo-anchor-halo"/><circle cx="${marker.x}" cy="${marker.y}" r="${marker.innerRadius}" class="geo-anchor-dot"/></g>
     </g>
   </svg>`;
 }
@@ -272,6 +295,7 @@ export function geoMapCardHtml(model, { title, subtitle, anchorName }) {
         <li><span class="geo-swatch geo-swatch-area" aria-hidden="true"></span>Selected counties</li>
         <li><span class="geo-swatch geo-swatch-other" aria-hidden="true"></span>Surrounding counties</li>
         <li><span class="geo-swatch geo-swatch-state" aria-hidden="true"></span>State boundary</li>
+        <li><span class="geo-swatch geo-swatch-outline" aria-hidden="true"></span>Selected-area outline</li>
       </ul>
     </aside>
   </div>`;

@@ -11,7 +11,7 @@ import { parseTargets, serializeTargets, toggleTarget, inatTargetIds, resolveTar
 import { speculativeSpecies, speculativeByKey, speculativeEmptyStateHtml, speculativeRowHtml, passesSpeculativeSearch } from './speculative.js';
 import { weatherIllustration } from './weather-illustration.js';
 import { buildModeLists, buildExploratoryAlternative, buildSupportingEvidence, evaluateCandidate, fetchWeather, rankingCacheKey, isRankingCacheFresh, buildRankingCache, selectSpotlightIndex, advanceSpotlight, habitatDirective, siteEvidence, fieldTechnique } from './find-a-species.js';
-import { speciesTaxonomyLabel, selectTaxonomicGroups, speciesMatchesTaxonomicGroups, matchingTaxonomicGroupLabel } from './species-search.js';
+import { speciesTaxonomyLabel, selectTaxonomicGroups, matchingSpeciesWithGroups, matchingTaxonomicGroupLabel } from './species-search.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -124,7 +124,7 @@ const dateLabel = s => s ? new Intl.DateTimeFormat('en-US',{month:'short',day:'n
 function notify(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2800)}
 function syncState(isFresh, syncing=false){const b=$('#sync-button');b.classList.toggle('up-to-date',!!isFresh&&!syncing);b.classList.toggle('sync-needed',!isFresh||syncing);b.disabled=syncing;b.textContent=syncing?'↻ Syncing…':isFresh?'✓ Up to date':'↻ Sync now'}
 function setSyncMeta(text){const m=$('#sync-meta');if(m)m.textContent=text;const s=$('#pills-summary-text');if(s)s.textContent=text}
-function lastSynced(){if(!data?.refreshedAt){setSyncMeta(lastSyncError||'Not yet synced');syncState(false);return}const d=new Date(data.refreshedAt);const age=Date.now()-d.getTime();setSyncMeta(`Last synced ${new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short'}).format(d)}${age>CACHE_MAX_AGE?' · refresh needed':''}${lastSyncError?` · ${lastSyncError}`:''}`);syncState(age<=CACHE_MAX_AGE)}
+function lastSynced(){if(data?.partial){setSyncMeta(`Gathering species · ${data.partial.completedCounties} of ${data.partial.totalCounties} counties ready`);syncState(false,true);return}if(!data?.refreshedAt){setSyncMeta(lastSyncError||'Not yet synced');syncState(false);return}const d=new Date(data.refreshedAt);const age=Date.now()-d.getTime();setSyncMeta(`Last synced ${new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short'}).format(d)}${age>CACHE_MAX_AGE?' · refresh needed':''}${lastSyncError?` · ${lastSyncError}`:''}`);syncState(age<=CACHE_MAX_AGE)}
 function updateHeader(){const count=data?.pool?.length ?? '—';$('#pool-count').textContent=typeof count==='number'?count.toLocaleString('en-US'):count;$('#target-count').textContent=targetEntries.length;$('#month-label').textContent=`Seen in Current Month? (${data?.monthName || currentMonthName()})`;lastSynced()}
 function countyColor(key){return colors[key] || {hex:'#596b75',pill_text:'#fff',color_name:'County'}}
 function topPills(s){return `<span class="county-segments" aria-label="Top county: ${safe(s.topCounties.join(', '))}">${s.topCounties.map(k=>{const c=countyColor(k);return `<span style="background:${c.hex};color:${c.pill_text}">${safe(k.replace(/, (MN|WI)$/,''))}</span>`}).join('')}</span>`}
@@ -136,7 +136,7 @@ function speciesRow(s, opts={}){
   return `<article class="species-row ${opts.highlight?'recent-highlight':''}">
     <img class="species-photo" src="${safe(s.photo||'') || 'images/county-pills-on-blue.png'}" alt="" loading="lazy" onerror="this.src='images/county-pills-on-blue.png'">
     <div class="row-main"><button class="species-name plain-name" data-detail="${s.id}">${safe(s.commonName)}</button><div class="species-scientific">${safe(s.scientificName)}</div>
-      <div class="species-meta"><span class="pill count-pill">${s.areaCount.toLocaleString()} ${activeFeatureId==='saved-targets'?(listLocationScope.targets==='global'?'Research Grade obs. across configured locations':'Research Grade obs. in this location'):$('#county-select')?.value==='all'?'Research Grade obs. in the 35 counties':`Research Grade obs. in ${safe($('#county-select').value)}`}</span>${topPills(s)}${intro}${rarity}${recentPill}</div>
+      <div class="species-meta"><span class="pill count-pill">${s.areaCount.toLocaleString()} ${activeFeatureId==='saved-targets'?(listLocationScope.targets==='global'?'Research Grade obs. across configured locations':'Research Grade obs. in this location'):$('#county-select')?.value==='all'?(data?.partial?'Research Grade obs. in completed counties':'Research Grade obs. in the 35 counties'):`Research Grade obs. in ${safe($('#county-select').value)}`}</span>${topPills(s)}${intro}${rarity}${recentPill}</div>
     </div><div class="row-right">${opts.date?`<span class="recent-date">${dateLabel(opts.date)}</span>`:''}<button class="star-button ${starred?'starred':''}" data-star="${s.id}" aria-label="${starred?'Remove target':'Add target'}">${starred?'★':'☆'}</button></div>
   </article>`;
 }
@@ -174,10 +174,9 @@ function selectedSpecies(){
     : applyAreaMode(data.pool,$('#county-select').value);
   const query=isTargets?$('#target-search').value:$('#search').value;
   const category=$('#category-select').value, establishment=$('#establishment-select').value, rarity=$('#rarity-select').value, month=$('#month-filter').checked;
-  let list=view.filter(s=>passesSearch(s,query));
   const taxonomyKey=String(query||'').normalize('NFKD').toLocaleLowerCase().trim();
   const matchedGroups=taxonomySearchResults.get(taxonomyKey);
-  if(!list.length&&matchedGroups?.length)list=view.filter(s=>speciesMatchesTaxonomicGroups(s,matchedGroups));
+  let list=matchingSpeciesWithGroups(view,query,matchedGroups||[]);
   if(isTargets)list=list.filter(s=>targets.has(s.id));
   if(category!=='all')list=list.filter(s=>s.category===category);
   if(establishment==='native')list=list.filter(s=>String(s.establishment||'').toLowerCase()==='native');
@@ -221,12 +220,23 @@ function startTaxonomySearch(query){
   },250);
 }
 function renderList(){
+  const started=performance.now();
+  try{return renderListContents()}finally{
+    const elapsed=performance.now()-started, node=$('#sync-performance'), p=data?.diagnostics?.syncPerformance;
+    if(node&&p){const requests=Object.values(p.requestsByPath||{}).reduce((a,b)=>a+b,0);
+      node.hidden=false;node.textContent='Last refresh: '+p.mode+' · '+(p.elapsedBeforeSaveMs/1000).toFixed(1)+' s before saving · '+(p.firstUsableMs===0?'cached rows available at start':'first rows '+(p.firstUsableMs/1000).toFixed(1)+' s')+' · '+requests+' iNaturalist requests · '+(p.estimatedCacheBytes/1048576).toFixed(1)+' MB estimated · list update '+elapsed.toFixed(1)+' ms';}
+  }
+}
+function renderListContents(){
+  const partialNotice=$('#partial-list-status');
+  if(partialNotice){partialNotice.hidden=!data?.partial;partialNotice.textContent=data?.partial?`Partial results · ${data.partial.completedCounties} of ${data.partial.totalCounties} counties ready. Counts and rankings will change as sync continues.`:''}
   if(!data)return;
   const query=activeFeatureId==='saved-targets'?($('#target-search')?.value?.trim()||''):($('#search')?.value?.trim()||'');
   const taxonomyKey=String(query||'').normalize('NFKD').toLocaleLowerCase().trim();
   if(taxonomySearchPendingKey&&taxonomySearchPendingKey!==taxonomyKey){clearTimeout(taxonomySearchTimer);taxonomySearchController?.abort();taxonomySearchController=null;taxonomySearchPendingKey='';taxonomySearchSequence++}
   let list=selectedSpecies();
-  if(query&&!list.length&&taxonomyKey.length>=3&&!taxonomySearchResults.has(taxonomyKey)&&taxonomySearchErrorKey!==taxonomyKey)startTaxonomySearch(query);
+  const exactSpeciesMatch=list.some(s=>[s.commonName,s.scientificName].some(name=>String(name||'').normalize('NFKD').toLocaleLowerCase().trim()===taxonomyKey));
+  if(query&&!exactSpeciesMatch&&taxonomyKey.length>=3&&!taxonomySearchResults.has(taxonomyKey)&&taxonomySearchErrorKey!==taxonomyKey)startTaxonomySearch(query);
   const total=list.length;const pages=Math.max(1,Math.ceil(total/pageSize));page=Math.min(page,pages);
   const start=(page-1)*pageSize;$('#result-count').textContent=`${total.toLocaleString()} species${total!==1?'':' '} · page ${page} of ${pages}`;
   $('#list-title').textContent=activeFeatureId==='saved-targets'?'Saved targets':'Unobserved species';
@@ -293,8 +303,9 @@ function loadRecentTaxonomyDetails(findRows){
     .catch(error=>{console.warn('Could not load Recently Found taxonomy',error);recentTaxonomyPromise=null;$('#recent-list').innerHTML='<div class="empty-state" role="alert"><h3>Taxonomy search is unavailable</h3><p>Try again when the connection is available.</p><button class="header-pill" type="button" data-retry-recent-taxonomy>Try again</button></div>';setSyncMeta(`Recently Found taxonomy unavailable: ${error?.message||error}`)});
   return recentTaxonomyPromise;
 }
-function renderRecent(){const all=listLocationScope.recent==='global'?mergedRecentFinds():(data?.recentFinds||[]);const query=$('#recent-search')?.value||'';const profile=activeGeoProfile();const activePlaceIds=new Set((profile?.counties||[]).map(county=>Number(county.place_id)).filter(Number.isFinite));const scoped=listLocationScope.recent==='global'?all:all.filter(f=>(f.locations||[]).some(loc=>loc.profileId===profile?.id&&activePlaceIds.has(Number(loc.placeId))));const missingTaxonomy=query?scoped.filter(find=>!find.taxonDetailLoaded):[];if(missingTaxonomy.length){$('#recent-list').innerHTML='<div class="empty-state" role="status" aria-live="polite"><div class="loader"></div><h3>Searching species taxonomy</h3><p>Checking common names, scientific names, and higher groups.</p></div>';loadRecentTaxonomyDetails(missingTaxonomy);return}const list=scoped.filter(f=>passesSearch({commonName:f.taxon?.preferred_common_name,scientificName:f.taxon?.name,taxon:f.taxon},query));updateScopeStatus('recent');$('#recent-list').innerHTML=list.length?list.map((f,i)=>`<article class="species-row ${i===0?'recent-highlight':''}"><div class="species-photo recent-icon">${i===0?'✦':'•'}</div><div class="row-main"><a class="species-name detail-link" href="${safe(f.observationUrl)}" target="_blank" rel="noopener">${safe(f.taxon.preferred_common_name||f.taxon.name)}</a><div class="species-scientific">${safe(f.taxon.name)}</div><div class="species-meta"><span class="pill recent-pill">First observed ${dateLabel(f.firstObserved)}</span><span class="pill count-pill">${safe(recentFindCountyLabel(f))}</span>${f.identifiedAs?`<span class="pill id-pill">Identified as ${safe(f.identifiedAs.preferred_common_name&&f.identifiedAs.name&&f.identifiedAs.preferred_common_name!==f.identifiedAs.name?`${f.identifiedAs.preferred_common_name} (${f.identifiedAs.name})`:(f.identifiedAs.preferred_common_name||f.identifiedAs.name||''))}</span>`:''}</div></div><div class="row-right"><a class="detail-link" href="${safe(f.observationUrl)}" target="_blank" rel="noopener">Observation ↗</a></div></article>`).join(''):`<div class="empty-state"><h3>${scoped.length?'No species match your search':'No new finds in this location'}</h3><p>${scoped.length?'Try another common or scientific name.':'New species first observed in this search area will appear here.'}</p></div>`}
+function renderRecent(){if(data?.partial){$('#recent-list').innerHTML='<div class="empty-state"><h3>Preparing recent finds</h3><p>Recently Found will be available when the first sync finishes.</p></div>';return}const all=listLocationScope.recent==='global'?mergedRecentFinds():(data?.recentFinds||[]);const query=$('#recent-search')?.value||'';const profile=activeGeoProfile();const activePlaceIds=new Set((profile?.counties||[]).map(county=>Number(county.place_id)).filter(Number.isFinite));const scoped=listLocationScope.recent==='global'?all:all.filter(f=>(f.locations||[]).some(loc=>loc.profileId===profile?.id&&activePlaceIds.has(Number(loc.placeId))));const missingTaxonomy=query?scoped.filter(find=>!find.taxonDetailLoaded):[];if(missingTaxonomy.length){$('#recent-list').innerHTML='<div class="empty-state" role="status" aria-live="polite"><div class="loader"></div><h3>Searching species taxonomy</h3><p>Checking common names, scientific names, and higher groups.</p></div>';loadRecentTaxonomyDetails(missingTaxonomy);return}const list=scoped.filter(f=>passesSearch({commonName:f.taxon?.preferred_common_name,scientificName:f.taxon?.name,taxon:f.taxon},query));updateScopeStatus('recent');$('#recent-list').innerHTML=list.length?list.map((f,i)=>`<article class="species-row ${i===0?'recent-highlight':''}"><div class="species-photo recent-icon">${i===0?'✦':'•'}</div><div class="row-main"><a class="species-name detail-link" href="${safe(f.observationUrl)}" target="_blank" rel="noopener">${safe(f.taxon.preferred_common_name||f.taxon.name)}</a><div class="species-scientific">${safe(f.taxon.name)}</div><div class="species-meta"><span class="pill recent-pill">First observed ${dateLabel(f.firstObserved)}</span><span class="pill count-pill">${safe(recentFindCountyLabel(f))}</span>${f.identifiedAs?`<span class="pill id-pill">Identified as ${safe(f.identifiedAs.preferred_common_name&&f.identifiedAs.name&&f.identifiedAs.preferred_common_name!==f.identifiedAs.name?`${f.identifiedAs.preferred_common_name} (${f.identifiedAs.name})`:(f.identifiedAs.preferred_common_name||f.identifiedAs.name||''))}</span>`:''}</div></div><div class="row-right"><a class="detail-link" href="${safe(f.observationUrl)}" target="_blank" rel="noopener">Observation ↗</a></div></article>`).join(''):`<div class="empty-state"><h3>${scoped.length?'No species match your search':'No new finds in this location'}</h3><p>${scoped.length?'Try another common or scientific name.':'New species first observed in this search area will appear here.'}</p></div>`}
 function renderTargets(){
+  if(data?.partial){$('#targets-list').innerHTML='<div class="empty-state"><h3>Preparing location data</h3><p>Your saved targets remain stored while the first sync finishes.</p></div>';return}
   const scopedSnapshots=listLocationScope.targets==='global'?[...profileDataById.values()]:[data];
   const candidateTargets=mergeProfileSpecies(scopedSnapshots).filter(species=>targets.has(species.id));
   const missingDetails=candidateTargets.filter(species=>!species.detailLoaded);
@@ -326,7 +337,7 @@ function renderTargets(){
   const specRows=resolveTargetRows(targetEntries,{speculativeByKey:speculativeByKey()}).rows
     .filter(r=>r.kind==='speculative'&&passesSpeculativeSearch(r.species,query));
   const html=saved.map(s=>speciesRow(s)).join('')+specRows.map(r=>speculativeRowHtml(r.species,{starred:true})).join('');
-  $('#targets-list').innerHTML=html||'<div class="empty-state"><h3>No targets saved</h3><p>Return to Unobserved and star species you want to look for.</p></div>';
+  $('#targets-list').innerHTML=html||'<div class="empty-state"><h3>No targets yet</h3><p>Star a species you’re looking for in the Unobserved list and it will appear here.</p></div>';
 }
 function renderSpeculative(){
   const all=speculativeSpecies(),query=$('#speculative-search')?.value||'';
@@ -353,7 +364,7 @@ function initDisplayControls(){
 }
 async function openDetail(id){let s=data.pool.find(x=>x.id===Number(id));if(!s)return;if(!s.detailLoaded){const dialog=$('#detail-dialog');$('#detail-content').innerHTML='<div class="empty-state detail-loading" role="status" aria-live="polite"><div class="loader"></div><h3>Loading species details</h3><p>The saved name and taxonomy matched locally. Fetching the full species page now.</p></div>';if(!dialog.open)dialog.showModal();let pending=detailPromises.get(Number(id));if(!pending){pending=loadSpeciesDetails(data,[Number(id)],{onProgress:p=>setSyncMeta(`Species detail: ${p.loaded.toLocaleString()} / ${p.total.toLocaleString()}`)}).then(updated=>{data=updated;const profile=activeGeoProfile();if(profile)profileDataById.set(profile.id,data);lastSynced();return updated}).finally(()=>detailPromises.delete(Number(id)));detailPromises.set(Number(id),pending)}try{await pending}catch(error){console.warn('Could not load species detail',error);$('#detail-content').innerHTML='<div class="empty-state" role="alert"><h3>Species details could not be loaded</h3><p>The result remains in your saved list. Try opening it again when the connection is available.</p></div>';setSyncMeta(`Species details unavailable: ${error?.message||error}`);return}s=data.pool.find(x=>x.id===Number(id));if(!s)return}const countyRows=Object.entries(s.countyCounts||{}).sort((a,b)=>b[1]-a[1]);const conservation=(s.conservationStatuses||[]).map(x=>`${x.status_name||x.status||'Status'} (${x.authority?.name||x.authority_name||'Authority'})`).join('; ')||'No conservation status listed by iNaturalist.';const recent=s.lastObservedAt&&(Date.now()-new Date(`${s.lastObservedAt}T23:59:59Z`).getTime())<=45*86400000;
   $('#detail-content').innerHTML=`<div class="detail-hero"><img class="detail-photo" src="${safe(s.photo||'images/county-pills-on-blue.png')}" alt="" onerror="this.src='images/county-pills-on-blue.png'"><div><div class="detail-title">${safe(s.commonName)}</div><div class="detail-scientific">${safe(s.scientificName)}</div><div class="species-meta">${s.mouStatus?`<span class="pill rarity-pill">MOU · ${safe(s.mouStatus)}</span>`:''}</div></div></div>
-  <div class="detail-section"><h4>${$('#county-select').value==='all'?'Research Grade obs. in the 35 counties':`Research Grade obs. in ${safe($('#county-select').value)}`}</h4><p><strong>${s.areaCount.toLocaleString()}</strong> observations in the current area view.</p><p>Top county: ${topPills(s)}${s.introduced?' <span class="pill introduced-pill" aria-label="Introduced or invasive">!</span>':''}</p>${countyRows.map(([k,n])=>`<p>${safe(k)}: ${n.toLocaleString()}</p>`).join('')}</div>
+  <div class="detail-section"><h4>${$('#county-select').value==='all'?(data?.partial?'Research Grade obs. in completed counties':'Research Grade obs. in the 35 counties'):`Research Grade obs. in ${safe($('#county-select').value)}`}</h4><p><strong>${s.areaCount.toLocaleString()}</strong> observations in the current area view.</p><p>Top county: ${topPills(s)}${s.introduced?' <span class="pill introduced-pill" aria-label="Introduced or invasive">!</span>':''}</p>${countyRows.map(([k,n])=>`<p>${safe(k)}: ${n.toLocaleString()}</p>`).join('')}</div>
   <div class="detail-section"><h4>Taxonomy and status</h4><p>Category: ${safe(s.category)}</p><p>Establishment: ${safe(s.establishment||'Not listed')}</p><p>Conservation: ${safe(conservation)}</p>${s.mouStatus?`<p>Bird rarity: ${safe(s.mouStatus)} · Minnesota Ornithologists’ Union 2024 checklist.</p>`:''}</div>
   <div class="detail-section"><h4>Observation activity</h4><p data-last-observed>Last observed in the area: ${s.lastObservedAt?dateLabel(s.lastObservedAt):'Not in the 45-day observation scan; older date loads on demand.'}</p>${recent?'<p><span class="pill recent-pill">within 45 days</span></p>':''}</div>
   <div class="detail-section"><a class="detail-link" href="${safe(s.taxonUrl)}" target="_blank" rel="noopener">Open iNaturalist taxon page ↗</a></div>`;
@@ -668,6 +679,7 @@ async function computeFind(force = false){
 // when it lands - the same perceived behavior as before, with the
 // view switch now owned by the one activation mechanism.
 function openFind(){
+  if(data?.partial){notify('Find a Species will be ready when the first sync finishes.');return false}
   const gate = findGate();
   if (!gate.ok) {
     notify(gate.disabled
@@ -794,6 +806,7 @@ async function sync(force=false){
     data=cached?.data?{...cached.data,profileId:activeProfile?.id||null,cacheSavedAt:cached.savedAt}:previousData;
     if(activeProfile&&data)profileDataById.set(activeProfile.id,data);
     if(data)renderData();
+    else {const notice=$('#partial-list-status');if(notice){notice.hidden=true;notice.textContent=''}$('#pool-count').textContent='—';$('#result-count').textContent='No complete snapshot available';$('#species-list').innerHTML='<div class="empty-state"><h3>Sync did not finish</h3><p>Use Sync now to resume the saved progress.</p></div>'}
   };
   try{
     cached=await readCache(cacheKey);
@@ -811,6 +824,7 @@ async function sync(force=false){
       config,mouStatuses:mouStatusMap,cacheKey,checkpointKey,
       geographicProfileId:activeProfile?.id||null,
       firstLoginAt:profileRegistry?.userProfile?.firstLoginAt||null,
+      onPartial:cached?.data?undefined:partial=>{const wasPartial=!!data?.partial;data=partial;if(wasPartial){renderList();updateHeader()}else renderData()},
       onProgress:p=>setSyncMeta(p.unit==='counties'
         ?`${p.label}: ${p.loaded.toLocaleString()} of ${p.total.toLocaleString()} counties complete`
         :`${p.label}: ${p.loaded.toLocaleString()}${p.total?` / ${p.total.toLocaleString()}`:''}`)
@@ -1107,5 +1121,4 @@ async function init(){try{[config,colors,mou]=await Promise.all([fetch('data/con
   loadWeather();const activeProfile=activeGeoProfile();const cache=await readCache(activeProfile?.data?.cacheKey||CACHE_KEY);if(cache?.data){data={...cache.data,profileId:activeProfile?.id||null,cacheSavedAt:cache.savedAt};if(activeProfile)profileDataById.set(activeProfile.id,data);renderData();lastSynced()}else{updateHeader();applyHomepagePlan()};sync(false);startBackgroundRefreshMonitor();
 }
 init();
-
 

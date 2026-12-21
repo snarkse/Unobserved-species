@@ -200,8 +200,8 @@ test('views 4: a pill feature whose declared view is missing is hidden and refus
 test('views 5: a feature declaring multiple views with one missing is hidden and refused', () => {
   const registry = createFeatureRegistry();
   const entries = shellEntries(buildDefaultLayout(registry), registry, configuredContext());
-  // saved-targets declares ['list-view', 'targets-view']; this page
-  // has the shared list view but NOT targets-view.
+  // saved-targets declares only targets-view; without it, the feature is
+  // unavailable even though Unobserved's list-view exists.
   const { root } = pageWithViews(['targets-view']);
   withEntries(root, entryButton('saved-targets'));
   const entry = entries.find(e => e.featureId === 'saved-targets');

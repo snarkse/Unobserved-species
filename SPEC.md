@@ -126,7 +126,7 @@ Overall palette: tan and blue. The design should stay close to this layout syste
 
 ## 13. Refresh and caching
 
-- The data (pool, counts, statuses, last-observed dates, recent finds) is refreshed on a daily cycle and on demand via Sync now. In a static build, cache fetched data in the browser (for example localStorage or IndexedDB) with timestamps, refresh in the background, and never block the list on a full re-fetch.
+- The data (pool, counts, statuses, last-observed dates, recent finds) is cached in the browser and becomes stale after five hours. While the page is visible and an observer session is configured, refresh in the background; also offer Sync now. Keep the last complete cache visible during refresh and do not block a warm startup on a full re-fetch.
 - Last-observed dates for the 45-day pill cover every species with any area record at Needs ID or better; this is the largest dataset and may refresh in stages.
 - Seasonal context for whoever maintains the tool: Minnesota has a hard winter shutdown and a sharp May to September peak, with spring and fall migration pulses on the Mississippi flyway. Winter lists will be short and bird-heavy; that is correct behaviour, not missing data.
 

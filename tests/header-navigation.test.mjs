@@ -91,7 +91,7 @@ test('nav: feature ids, views, surfaces, and dependencies are unchanged by the r
     'find-a-species': { surface: 'pill', views: ['find-view'], dependencies: ['user-profile', 'geographic-profile', 'session', 'species-pool', 'user-targets', 'weather'] },
     'information': { surface: 'pill', views: ['info-view'], dependencies: ['geographic-profile'] },
     'recently-observed': { surface: 'tab', views: ['recent-view'], dependencies: ['user-profile', 'geographic-profile', 'species-pool'] },
-    'saved-targets': { surface: 'tab', views: ['list-view', 'targets-view'], dependencies: ['user-profile', 'user-targets'] },
+    'saved-targets': { surface: 'tab', views: ['targets-view'], dependencies: ['user-profile', 'user-targets'] },
     'speculative-species': { surface: 'tab', views: ['speculative-view'], dependencies: ['user-profile', 'geographic-profile', 'session', 'species-pool'] }
   };
   for (const [id, exp] of Object.entries(expected)) {
@@ -233,7 +233,7 @@ test('nav: each navigation entry opens its existing view; Home shows the list vi
   // Recently Found and Targets resolve exactly as before (Recently
   // Found under its new label; same id, view, and semantics).
   assert.deepEqual(resolveOpen(entries, 'recently-observed'), { ok: true, featureId: 'recently-observed', surface: 'tab', views: ['recent-view'], label: 'Recently Found' });
-  assert.deepEqual(resolveOpen(entries, 'saved-targets'), { ok: true, featureId: 'saved-targets', surface: 'tab', views: ['list-view', 'targets-view'], label: 'Targets' });
+  assert.deepEqual(resolveOpen(entries, 'saved-targets'), { ok: true, featureId: 'saved-targets', surface: 'tab', views: ['targets-view'], label: 'Targets' });
   assert.deepEqual(resolveOpen(entries, 'speculative-species'), { ok: true, featureId: 'speculative-species', surface: 'tab', views: ['speculative-view'], label: 'Speculative' });
 });
 
