@@ -348,9 +348,9 @@ test('shell 6: a feature with its own entry point and view opens through the gen
   for (const id of vis.hide) views.get(id).classList.add('hidden');
   for (const id of vis.show) views.get(id).classList.remove('hidden');
   assert.deepEqual([...views].filter(([, el]) => !el.classList.contains('hidden')).map(([id]) => id), ['notes-view']);
-  // The established tab behavior is the same mechanism: Targets shows
-  // the shared list view plus its own section; Unobserved the list only.
-  assert.deepEqual(tabViewVisibility(entries, 'saved-targets').show, ['list-view', 'targets-view']);
+  // Targets and Unobserved have separate views, so an empty Targets list
+  // cannot fall through to the Unobserved species list.
+  assert.deepEqual(tabViewVisibility(entries, 'saved-targets').show, ['targets-view']);
   assert.deepEqual(tabViewVisibility(entries, 'unobserved-species').show, ['list-view']);
   assert.deepEqual(resolveOpen(entries, 'information'),
     { ok: true, featureId: 'information', surface: 'pill', views: ['info-view'], label: 'Information' });

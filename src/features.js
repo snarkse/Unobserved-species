@@ -230,10 +230,9 @@ export function builtinFeatures() {
       dependencies: ['user-profile', 'user-targets'],
       settings: {},
       surface: 'tab',
-      // The Targets tab presents the shared list view (titled and
-      // filtered for targets) together with its own targets section -
-      // the established behavior of the existing homepage.
-      entryPoint: { label: 'Targets', views: ['list-view', 'targets-view'] }
+      // Targets has its own list and should never expose the Unobserved
+      // list while the saved target set is empty.
+      entryPoint: { label: 'Targets', views: ['targets-view'] }
     }
   ];
 }

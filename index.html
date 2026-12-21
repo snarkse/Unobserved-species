@@ -30,7 +30,7 @@
             <div class="pills-summary"><span class="pills-summary-text" id="pills-summary-text">Not yet synced · waiting for iNaturalist data</span><button type="button" class="pills-toggle" id="pills-toggle" aria-expanded="false" aria-controls="pills-details">Details</button></div>
             <div class="pills-details" id="pills-details">
               <div class="context-chips"><span>35 counties · centered on St. Paul</span><span>Research Grade · 3+ observations</span><span>Global observer exclusion</span></div>
-              <div class="sync-meta" id="sync-meta">Not yet synced · waiting for iNaturalist data</div>
+              <div class="sync-meta" id="sync-meta">Not yet synced · waiting for iNaturalist data</div><small id="sync-performance" class="sync-performance" hidden></small>
             </div>
           </div>
         </div>
@@ -63,11 +63,11 @@
       <button id="tab-unobserved" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="list-view" tabindex="0" data-feature-entry="unobserved-species">Unobserved</button>
       <button id="tab-speculative" class="tab" type="button" role="tab" aria-selected="false" aria-controls="speculative-view" tabindex="-1" data-feature-entry="speculative-species">Speculative</button>
       <button id="tab-recent" class="tab" type="button" role="tab" aria-selected="false" aria-controls="recent-view" tabindex="-1" data-feature-entry="recently-observed">Recently Found</button>
-      <button id="tab-targets" class="tab" type="button" role="tab" aria-selected="false" aria-controls="list-view targets-view" tabindex="-1" data-feature-entry="saved-targets">Targets <span id="target-count" class="tiny-count">0</span></button>
+        <button id="tab-targets" class="tab" type="button" role="tab" aria-selected="false" aria-controls="targets-view" tabindex="-1" data-feature-entry="saved-targets">Targets <span id="target-count" class="tiny-count">0</span></button>
     </nav>
 
     <main>
-      <section id="list-view" class="view" role="tabpanel" aria-labelledby="tab-unobserved" data-feature-view="unobserved-species saved-targets">
+      <section id="list-view" class="view" role="tabpanel" aria-labelledby="tab-unobserved" data-feature-view="unobserved-species">
         <div class="filters card">
           <div class="filter-grid">
             <label class="wide">Search species or higher group<input id="search" type="search" placeholder="Common name, scientific name, family, order…"></label>
@@ -80,22 +80,29 @@
           <div class="filter-bottom"><label class="check-filter"><input type="checkbox" id="month-filter"><span id="month-label">Seen in Current Month?</span></label><button id="clear-filters" class="text-button">Clear filters</button></div>
         </div>
         <div class="list-heading"><div><h2 id="list-title">Unobserved species</h2><p id="result-count" class="muted">Waiting for data…</p></div><label class="page-size">Per page <select id="page-size-select" aria-label="Species per page"><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option></select></label></div>
+        <p id="partial-list-status" class="partial-list-status" role="status" hidden></p>
         <div id="species-list" class="species-list"><div class="empty-state"><div class="loader"></div><h3>Loading the field list</h3><p>Connecting to iNaturalist and assembling the 35-county species pool.</p></div></div>
         <div id="pagination" class="pagination"></div>
       </section>
 
       <section id="recent-view" class="view hidden" role="tabpanel" aria-labelledby="tab-recent" data-feature-view="recently-observed">
         <div class="list-heading"><div><h2>Recently found</h2><p class="muted">Species that have newly left the unobserved pool.</p></div></div>
+        <div class="location-scope" role="group" aria-label="Recently found location scope"><button type="button" class="tab location-scope-pill active" data-location-list="recent" data-location-scope="location" aria-pressed="true">This Location</button><button type="button" class="tab location-scope-pill" data-location-list="recent" data-location-scope="global" aria-pressed="false">Global</button></div>
+        <p id="recent-scope-status" class="scope-status hidden" role="status"></p>
+        <div class="filters card compact"><label class="wide">Search species<input id="recent-search" type="search" placeholder="Common name, scientific name, family, order…"></label></div>
         <div id="recent-list" class="species-list"></div>
       </section>
 
       <section id="speculative-view" class="view hidden" role="tabpanel" aria-labelledby="tab-speculative" data-feature-view="speculative-species">
         <div class="list-heading"><div><h2>Speculative species</h2><p class="muted">Species supported by independent occurrence evidence, with fewer than three Research Grade iNaturalist observations in the area.</p></div></div>
+        <div class="filters card compact"><label class="wide">Search species<input id="speculative-search" type="search" placeholder="Common name, scientific name, family, order…"></label></div>
         <div id="speculative-list" class="species-list"></div>
       </section>
 
       <section id="targets-view" class="view hidden" role="tabpanel" aria-labelledby="tab-targets" data-feature-view="saved-targets">
         <div class="list-heading"><div><h2>Your targets</h2><p class="muted">Star species to keep a personal field shortlist.</p></div></div>
+        <div class="location-scope" role="group" aria-label="Target location scope"><button type="button" class="tab location-scope-pill active" data-location-list="targets" data-location-scope="location" aria-pressed="true">This Location</button><button type="button" class="tab location-scope-pill" data-location-list="targets" data-location-scope="global" aria-pressed="false">Global</button></div>
+        <p id="targets-scope-status" class="scope-status hidden" role="status"></p>
         <div class="filters card compact"><label class="wide">Search targets<input id="target-search" type="search" placeholder="Search your saved targets…"></label></div>
         <div id="targets-list" class="species-list"></div>
       </section>
@@ -122,7 +129,7 @@
         <article class="card info-card">
           <h3>What this tool does</h3><p>This is a field-search tool for species recorded in the 35 counties around St. Paul, Minnesota, and western Wisconsin that <strong class="observer-name">ahoppe2025</strong> has never observed anywhere.</p>
           <h3>How the pool is calculated</h3><p>A species appears only when it has at least <strong>three Research Grade observations</strong> across the selected area and the observer has never recorded it anywhere on iNaturalist. The exclusion is global, not limited to these counties. Needs ID and Casual observations do not count toward the pool or county totals.</p>
-          <h3>Data sources and timing</h3><p>Species counts, taxonomy, photos, establishment and conservation information, and observations come from the read-only public iNaturalist API. Bird rarity uses the Minnesota Ornithologists’ Union checklist. The data is cached in this browser and refreshed daily or on demand.</p>
+          <h3>Data sources and timing</h3><p>Species counts, taxonomy, photos, establishment and conservation information, and observations come from the read-only public iNaturalist API. Bird rarity uses the Minnesota Ornithologists’ Union checklist. The data is cached in this browser and refreshed after five hours while the site is open, or on demand.</p>
           <p class="source-link"><a href="https://moumn.org/mourc/MOURC%20Checklist.pdf" target="_blank" rel="noopener">MOU Records Committee · 2024 annotated Minnesota bird checklist ↗</a></p>
           <h3>County colour key</h3><p class="muted">Each county has its own exact colour. These colours identify the top county for a species.</p>
           <div id="county-key" class="county-key"></div>

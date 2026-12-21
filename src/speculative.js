@@ -1,3 +1,5 @@
+import { passesSpeciesSearch } from './species-search.js';
+
 /* Twin Cities Unobserved Species Search — Speculative category
  * plumbing (Stage 2B.1)
  *
@@ -34,10 +36,7 @@ const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 // Unobserved search fields, even though Stage 2B.1's production provider
 // is empty. Speculative records do not carry the pool's taxonomy ancestors.
 export function passesSpeculativeSearch(record, query) {
-  if (!query?.trim()) return true;
-  const q = query.trim().toLocaleLowerCase();
-  return [record.commonName, record.scientificName]
-    .filter(Boolean).some(value => String(value).toLocaleLowerCase().includes(q));
+  return passesSpeciesSearch(record, query);
 }
 
 // The qualified Speculative species for the active profile. Stage

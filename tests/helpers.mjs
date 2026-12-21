@@ -8,7 +8,6 @@
  * from running the app itself.
  */
 import { readFile, writeFile, unlink } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
 
 let counter = 0;
 
@@ -39,7 +38,9 @@ export async function loadDataModule(extraExports = '') {
   const tmpUrl = new URL(`../src/.data-under-test-${process.pid}-${counter++}.mjs`, import.meta.url);
   await writeFile(tmpUrl, `${code}\n${extraExports}\n`);
   try {
-    return await import(pathToFileURL(tmpUrl.pathname).href);
+    // tmpUrl is already a file: URL. Converting its Windows pathname back
+    // into a URL produces a malformed file:///C:/C:/... path on Windows.
+    return await import(tmpUrl.href);
   } finally {
     await unlink(tmpUrl).catch(() => {});
   }

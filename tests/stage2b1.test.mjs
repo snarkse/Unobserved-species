@@ -294,6 +294,15 @@ test('2B.1 targets: resolution keeps each target with its originating category; 
   assert.deepEqual(serializeTargets(entries), [11, 'gbif:9', 'gbif:404']);
 });
 
+test('Targets tab owns only its own view and gives a clear empty-list instruction', () => {
+  const targets = createFeatureRegistry().get('saved-targets');
+  assert.deepEqual(targets.entryPoint.views, ['targets-view']);
+  assert.match(html, /id="tab-targets"[^>]*aria-controls="targets-view"/);
+  assert.match(html, /id="list-view"[^>]*data-feature-view="unobserved-species"/);
+  assert.match(appSource, /No targets yet/);
+  assert.match(appSource, /Star a species you’re looking for in the Unobserved list/);
+});
+
 // --- Consolidated weather + season card -------------------------------------------
 
 test('2B.1 weather card: the season and weather blocks live in one card, with every established element id', () => {

@@ -69,7 +69,8 @@ test('pills app: the summary text is written at the existing sync-meta write poi
   assert.ok(app.includes('function setSyncMeta(text)'), 'a single writer mirrors #sync-meta into the summary');
   assert.ok(!app.includes("$('#sync-meta').textContent"), 'no direct #sync-meta writes remain outside the mirroring writer');
   assert.ok(app.includes("setSyncMeta('Refreshing from iNaturalist…')"), 'the refresh-start write goes through the mirror');
-  assert.ok(app.includes('setSyncMeta(`${p.label}'), 'the progress writes go through the mirror');
+  assert.ok(app.includes("setSyncMeta(p.unit==='counties'"), 'county and phase progress go through the mirror');
+  assert.ok(app.includes('`${p.label}: ${p.loaded.toLocaleString()}'), 'the current phase label and progress are shown');
   assert.ok(!app.includes('MutationObserver'), 'no MutationObserver was added for the mirror');
 });
 
